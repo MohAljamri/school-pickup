@@ -28,6 +28,8 @@ async function changed(stmt: D1PreparedStatement) {
   return { ok: true };
 }
 
+const tally = (names: string[]) => names.reduce<Record<string, number>>((m, n) => ({ ...m, [n]: (m[n] ?? 0) + 1 }), {});
+
 async function teacherList(c: Ctx) {
   const session = await teacherSession(c);
   const s = session.settings;
@@ -35,18 +37,21 @@ async function teacherList(c: Ctx) {
   await settleAutoHanded(c.env, s, c.now);
   const day = localDay(c.now, s.timezone);
   const cls = c.url.searchParams.get('class') ?? '';
-  const [counts, rows] = await c.env.DB.batch<Record<string, any>>([
-    c.env.DB.prepare("SELECT class_name, COUNT(*) AS n FROM request_students WHERE day = ? AND status IN ('new','hold') AND visible_at <= ? GROUP BY class_name").bind(day, c.now),
+  // العدّادات لا تحتاج تحديثاً كل 5 ثوانٍ. تُعدّ في الكود: GROUP BY يضاعف الصفوف المقروءة
+  const withCounts = c.url.searchParams.get('counts') !== '0';
+  const waiting = c.env.DB.prepare("SELECT class_name FROM request_students WHERE day = ? AND status IN ('new','hold') AND visible_at <= ?").bind(day, c.now);
+  const [rows, counts] = await c.env.DB.batch<Record<string, any>>([
     c.env.DB.prepare(
       `SELECT rs.id, rs.student_name, rs.status, rs.note, rs.out_at, rs.out_by, rs.out_staff_id, rs.visible_at, r.created_at, r.geo_status, r.released_at
        FROM request_students rs JOIN requests r ON r.id = rs.request_id
        WHERE rs.day = ? AND rs.class_name = ? AND rs.status <> 'cancelled' AND rs.visible_at <= ? ORDER BY r.created_at, rs.id`,
     ).bind(day, cls, c.now),
+    ...(withCounts ? [waiting] : []),
   ]);
   return {
     open: true,
     next: 5,
-    waiting: Object.fromEntries(counts!.results.map((x) => [x.class_name, x.n])),
+    waiting: counts ? tally(counts.results.map((x) => x.class_name)) : null,
     items: rows!.results.map((x) => ({
       rsid: x.id,
       student: x.student_name,

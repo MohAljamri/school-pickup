@@ -48,15 +48,17 @@ function askHold(rsid) {
   $('hold').showModal();
 }
 
+let tick = 0;
 const refresh = poll(async () => {
   const cls = $('cls').value;
-  const r = await api('GET', '/api/teacher?class=' + encodeURIComponent(cls));
+  // عدّادات الصفوف كل سادس تحديث (30 ثانية) توفيراً لقراءات القاعدة
+  const r = await api('GET', `/api/teacher?counts=${tick++ % 6 ? 0 : 1}&class=${encodeURIComponent(cls)}`);
   if (expired(r)) return null;
   if (!r.ok) { show(r.data); return 15; }
   const d = r.data;
   $('closed').hidden = d.open;
   if (cls !== $('cls').value) return 1;
-  await loadClasses(d.waiting);
+  if (d.waiting) await loadClasses(d.waiting);
   const order = { new: 0, hold: 1, out: 2, handed: 3 };
   const items = d.items.sort((a, b) => order[a.status] - order[b.status]);
   $('list').replaceChildren(...(items.length ? items.map(card) : [el('p', 'muted', 'لا توجد طلبات لهذا الصف.')]));

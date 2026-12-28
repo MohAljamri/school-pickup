@@ -71,7 +71,7 @@ CREATE TABLE request_students (
   handed_by TEXT,
   manual_by TEXT
 );
-CREATE INDEX idx_rs_day_status ON request_students (day, status);
+CREATE INDEX idx_rs_day_status ON request_students (day, status, class_name, visible_at);
 CREATE INDEX idx_rs_day_class ON request_students (day, class_name);
 CREATE INDEX idx_rs_request ON request_students (request_id);
 CREATE UNIQUE INDEX uq_rs_open ON request_students (student_id, day) WHERE status IN ('new','hold','out');

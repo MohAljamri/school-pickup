@@ -32,6 +32,12 @@ describe('teacher', () => {
     expect(r.next).toBe(5);
     expect(JSON.stringify(r)).not.toMatch(/33123456|أبو أحمد/);
   });
+  it('leaves out the class counts when the page does not need them', async () => {
+    await request(0);
+    const r = (await api('GET', '/api/teacher?counts=0&class=' + encodeURIComponent('1أ'), undefined, teacher)).json;
+    expect(r.waiting).toBeNull();
+    expect(r.items).toHaveLength(1);
+  });
   it('lists classes and a class roster', async () => {
     expect((await api('GET', '/api/teacher/classes', undefined, teacher)).json.classes).toEqual(['1أ', '2ب']);
     await request(0);

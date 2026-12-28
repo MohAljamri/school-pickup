@@ -28,9 +28,11 @@ async function search(c: Ctx) {
   const tokens = q.split(' ').slice(0, 4);
   const r = await c.env.DB.prepare(
     `SELECT id, name, class_name AS class FROM students WHERE ${tokens.map(() => "norm LIKE ? ESCAPE '\\'").join(' AND ')}
-     ORDER BY CASE WHEN norm LIKE ? ESCAPE '\\' THEN 0 WHEN norm LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, name LIMIT 8`,
-  ).bind(...tokens.map((t) => `%${esc(t)}%`), `${esc(q)}%`, `%${esc(q)}%`).all();
-  return { students: r.results };
+`,
+  ).bind(...tokens.map((t) => `%${esc(t)}%`)).all<{ id: number; name: string; class: string }>();
+  // الترتيب هنا لا في القاعدة: ORDER BY يضاعف الصفوف المقروءة
+  const rank = (name: string) => { const n = normalizeName(name); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : 2; };
+  return { students: r.results.map((x) => [rank(x.name), x] as const).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, 'ar')).slice(0, 8).map((x) => x[1]) };
 }
 
 async function submit(c: Ctx) {
