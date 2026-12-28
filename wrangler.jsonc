@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "school-pickup",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "school-pickup", "migrations_dir": "migrations" }
+  ],
+  "triggers": { "crons": ["0 22 * * *"] },
+  "observability": { "enabled": true }
+}
