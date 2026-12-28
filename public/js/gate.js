@@ -28,7 +28,7 @@ const refresh = poll(async () => {
           el('div', '', null, {},
             el('b', '', s.student),
             el('small', '', `${s.class} · ${s.code}${s.outAt ? ' · خرج ' + s.outAt : ''}${s.outBy ? ' (' + s.outBy + ')' : ''}`),
-            el('div', 'receiver', null, {}, el('span', '', 'المستلم'), s.receiver))),
+            el('div', 'receiver', null, {}, el('span', '', 'المستلم:'), s.receiver))),
         el('div', 'row', null, {},
           el('span', 'badge ' + STATUS[s.status][1], STATUS[s.status][0]),
           d.confirm && s.status === 'out' ? el('button', asking === s.rsid ? 'sun' : 'sec', null, {
