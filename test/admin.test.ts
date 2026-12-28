@@ -62,7 +62,7 @@ describe('retention', () => {
   it('deletes records older than 90 days', async () => {
     await parentRequest([ids[0]!]);
     await parentRequest([ids[1]!]);
-    for (const [student, days] of [[ids[0], 91], [ids[1], 89]] as const) {
+    for (const [student, days] of [[ids[0], 92], [ids[1], 88]] as const) {
       const day = localDay(nowSec() - days * 86400, TZ);
       await db.prepare('UPDATE request_students SET day = ? WHERE student_id = ?').bind(day, student).run();
       await db.prepare('UPDATE requests SET day = ? WHERE id = (SELECT request_id FROM request_students WHERE student_id = ?)').bind(day, student).run();

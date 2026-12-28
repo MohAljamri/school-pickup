@@ -26,10 +26,19 @@ export async function signIn({ roles, needName }) {
     const list = (await api('GET', '/api/staff-names')).data.staff ?? [];
     await new Promise((done) => {
       if (!list.length) return box.replaceChildren(el('p', 'note warn', 'لم تُضف الإدارة أسماء الموظفين بعد. أضفها من صفحة الإدارة ثم حدّث هذه الصفحة.'));
-      box.replaceChildren(el('h2', '', 'اختر اسمك'), ...list.map((s) => el('button', 'sec block', s.name, {
-        type: 'button',
-        onclick: async () => { if ((await api('POST', '/api/session/name', { staffId: s.id })).ok) done(); },
-      })));
+      const pick = el('select', '', null, { id: 'staff-name', required: true },
+        el('option', '', 'اختر من القائمة', { value: '', disabled: true, selected: true }),
+        ...[...list].sort((a, b) => a.name.localeCompare(b.name, 'ar')).map((s) => el('option', '', s.name, { value: s.id })));
+      const go = el('button', 'block big', 'متابعة', { disabled: true });
+      pick.onchange = () => { go.disabled = !pick.value; };
+      const form = el('form', '', null, {}, el('label', '', 'اسمك', { htmlFor: 'staff-name' }), pick, go);
+      form.onsubmit = async (ev) => {
+        ev.preventDefault();
+        if (!pick.value) return;
+        go.disabled = true;
+        if ((await api('POST', '/api/session/name', { staffId: Number(pick.value) })).ok) done(); else go.disabled = false;
+      };
+      box.replaceChildren(form);
     });
     me = await api('GET', '/api/me');
   }

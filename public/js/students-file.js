@@ -43,14 +43,14 @@ function columns(row) {
 export function toStudents(rows) {
   const text = (v) => {
     if (v instanceof Date) throw new FileError('في الملف خلية حوّلها Excel إلى تاريخ (مثل 1/2). اجعل تنسيق عمود الصف «نص» ثم أعد الحفظ.');
-    const s = String(v ?? '').trim();
+    const s = String(v ?? '').normalize('NFKC').trim();
     if (s.includes('\uFFFD')) throw new FileError('ترميز الملف غير معروف. احفظه بصيغة xlsx.');
     return s;
   };
-  let at = null, start = 0;
+  let at = null, start = 0, head = [];
   for (let i = 0; i < Math.min(rows.length, 10) && !at; i++) {
     at = columns(rows[i].map((v) => (v instanceof Date ? '' : String(v ?? '').trim())));
-    if (at) start = i + 1;
+    if (at) { start = i + 1; head = rows[i].map((v) => String(v ?? '').normalize('NFKC').trim()); }
   }
   if (!at) {
     if (rows.some((r) => r.filter((v) => String(v ?? '').trim()).length > 2)) {
@@ -58,7 +58,9 @@ export function toStudents(rows) {
     }
     at = { name: 0, class: 1, section: -1 };
   }
-  const out = rows.slice(start).map((r) => ({
+  // بعض الكشوف تكرر صف العناوين فوق كل صف
+  const repeated = (r) => at && head[at.name] !== undefined && text(r[at.name]) === head[at.name] && text(r[at.class >= 0 ? at.class : at.section]) === head[at.class >= 0 ? at.class : at.section];
+  const out = rows.slice(start).filter((r) => !repeated(r)).map((r) => ({
     name: text(r[at.name]),
     class: [at.class, at.section].filter((i) => i >= 0).map((i) => text(r[i])).filter(Boolean).join(' '),
   })).filter((x) => x.name && x.class);

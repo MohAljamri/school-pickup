@@ -49,3 +49,10 @@ describe('messy student files', () => {
     expect(duplicates([{ name: 'علي', class: '1' }, { name: 'علي', class: '1' }, { name: 'علي', class: '2' }])).toBe(1);
   });
 });
+
+describe('repeated header rows', () => {
+  it('are not imported as students, and a name containing «اسم» is kept', () => {
+    expect(toStudents([['الاسم', 'الصف'], ['باسم علي', 'صف 1'], ['الاسم', 'الصف'], ['ﺳﺎﻟﻢ', '1ب']]))
+      .toEqual([{ name: 'باسم علي', class: 'صف 1' }, { name: 'سالم', class: '1ب' }]);
+  });
+});

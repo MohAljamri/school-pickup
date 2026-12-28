@@ -3,10 +3,12 @@ const MARKS = /[\u064B-\u0655\u0640\u200E\u200F]/g;
 /** تطبيع للبحث: بلا تشكيل، وتوحيد الهمزات والتاء المربوطة والألف المقصورة، و«عبد الله» = «عبدالله» */
 export function normalizeName(s: string): string {
   return s
+    .normalize('NFKC') // الأسماء المنسوخة من PDF تأتي بأشكال العرض
     .replace(MARKS, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ة/g, 'ه')
-    .replace(/[ىئ]/g, 'ي')
+    .replace(/[ىئی]/g, 'ي')
+    .replace(/ک/g, 'ك')
     .replace(/ؤ/g, 'و')
     .replace(/\s+/g, ' ')
     .trim()
@@ -15,6 +17,7 @@ export function normalizeName(s: string): string {
 
 export function collapse(raw: unknown): string {
   return String(raw ?? '')
+    .normalize('NFKC')
     .replace(/[\x00-\x1F\x7F\u200E\u200F]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

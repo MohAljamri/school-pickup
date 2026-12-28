@@ -28,3 +28,17 @@ describe('arabic input', () => {
     expect(cleanName('123456')).toBeNull();
   });
 });
+
+describe('names copied from a PDF', () => {
+  // أشكال العرض (U+FE70–FEFF) تبدو على الشاشة كالحروف العادية ولا تطابقها في البحث
+  const pdf = 'ﺃﺣﻤﺪ ﺑﺸﺎﺭ';
+  it('are searchable with ordinary letters', () => {
+    expect(normalizeName(pdf)).toBe(normalizeName('أحمد بشار'));
+  });
+  it('are stored as ordinary letters', () => {
+    expect(cleanName(pdf)).toBe('أحمد بشار');
+  });
+  it('treats Persian yeh and kaf as Arabic ones', () => {
+    expect(normalizeName('علی کاظم')).toBe(normalizeName('علي كاظم'));
+  });
+});
