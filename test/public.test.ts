@@ -106,3 +106,34 @@ describe('parent request', () => {
     expect((await api('GET', '/api/gate', undefined, await login('teacher'))).status).toBe(403);
   });
 });
+
+describe('cheaper parent traffic', () => {
+  let ids: number[];
+  beforeEach(async () => {
+    await setupSchool();
+    ids = await seedStudents([['أحمد سالم', '1أ']]);
+  });
+  const found = async (q: string) => (await api('POST', '/api/search', { q })).json.students.map((s: any) => s.name);
+
+  it('keeps searching the current list after students are added or removed', async () => {
+    expect(await found('سالم')).toEqual(['أحمد سالم']);
+    await seedStudents([['ماجد سالم', '1أ']]);
+    expect(await found('سالم')).toEqual(['أحمد سالم', 'ماجد سالم']);
+    await db.prepare('DELETE FROM students WHERE id = ?').bind(ids[0]).run();
+    expect(await found('سالم')).toEqual(['ماجد سالم']);
+  });
+  it('asks less often while the parent is only waiting', async () => {
+    const { token } = (await parentRequest(ids)).json;
+    expect((await api('GET', '/api/track/' + token)).json.next).toBe(30);
+    await db.prepare("UPDATE request_students SET status = 'out', out_at = visible_at").run();
+    expect((await api('GET', '/api/track/' + token)).json.next).toBe(15);
+  });
+  it('accepts 400 requests in ten minutes from one network address', async () => {
+    await parentRequest(ids);
+    await db.prepare("UPDATE rate SET hits = 399 WHERE bucket = 'submit'").run();
+    await db.prepare("DELETE FROM request_students").run();
+    expect((await parentRequest(ids)).status).toBe(200);
+    await db.prepare("DELETE FROM request_students").run();
+    expect((await parentRequest(ids)).status).toBe(429);
+  });
+});

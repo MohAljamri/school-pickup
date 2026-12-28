@@ -7,12 +7,24 @@ import { createRequest, settleAutoHanded } from '../store/requests';
 import { getSettings, type Settings } from '../store/settings';
 
 const SELF = 'ولي الأمر (تأكيد ذاتي)';
-const esc = (s: string) => s.replace(/[\\%_]/g, '\\$&');
 
 async function ready(c: Ctx): Promise<Settings> {
   const s = await getSettings(c.env);
   if (!s) throw new HttpError(409, 'setup');
   return s;
+}
+
+interface Pupil { id: number; name: string; class: string; norm: string }
+let roster: { key: string; rows: Pupil[] } | null = null;
+
+/** قراءة قائمة الطلبة مع كل بحث تستهلك حصة القاعدة؛ تبقى في الذاكرة حتى تتغير */
+async function pupils(c: Ctx, s: Settings): Promise<Pupil[]> {
+  const key = `${s.session_key}:${s.roster_rev}`;
+  if (roster?.key !== key) {
+    const r = await c.env.DB.prepare('SELECT id, name, class_name AS class, norm FROM students').all<Pupil>();
+    roster = { key, rows: r.results.map((x) => ({ ...x, norm: x.norm.toLowerCase() })) };
+  }
+  return roster.rows;
 }
 
 async function search(c: Ctx) {
@@ -25,21 +37,20 @@ async function search(c: Ctx) {
   if (!(await rateHit(c.env, 'search', who, 240, 60, c.now)) || !(await rateHit(c.env, 'search-day', who, 3000, 86400, c.now))) {
     throw new HttpError(429, 'rate');
   }
-  const tokens = q.split(' ').slice(0, 4);
-  const r = await c.env.DB.prepare(
-    `SELECT id, name, class_name AS class FROM students WHERE ${tokens.map(() => "norm LIKE ? ESCAPE '\\'").join(' AND ')}
-`,
-  ).bind(...tokens.map((t) => `%${esc(t)}%`)).all<{ id: number; name: string; class: string }>();
-  // الترتيب هنا لا في القاعدة: ORDER BY يضاعف الصفوف المقروءة
-  const rank = (name: string) => { const n = normalizeName(name); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : 2; };
-  return { students: r.results.map((x) => [rank(x.name), x] as const).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, 'ar')).slice(0, 8).map((x) => x[1]) };
+  const tokens = q.toLowerCase().split(' ').slice(0, 4);
+  const hits = (await pupils(c, s)).filter((x) => tokens.every((t) => x.norm.includes(t)));
+  const rank = (n: string) => (n.startsWith(q.toLowerCase()) ? 0 : n.includes(q.toLowerCase()) ? 1 : 2);
+  return {
+    students: hits.sort((a, b) => rank(a.norm) - rank(b.norm) || a.name.localeCompare(b.name, 'ar')).slice(0, 8)
+      .map(({ id, name, class: cls }) => ({ id, name, class: cls })),
+  };
 }
 
 async function submit(c: Ctx) {
   const s = await ready(c);
   // تُحتسب الطلبات المقبولة وحدها، بنافذة قصيرة: أولياء أمور كثيرون قد يشتركون في عنوان واحد
   const who = await clientKey(c);
-  if (!(await rateHit(c.env, 'submit', who, 150, 600, c.now)) || !(await rateHit(c.env, 'submit-day', who, 1500, 86400, c.now))) {
+  if (!(await rateHit(c.env, 'submit', who, 400, 600, c.now)) || !(await rateHit(c.env, 'submit-day', who, 1500, 86400, c.now))) {
     throw new HttpError(429, 'rate');
   }
   try {
@@ -75,7 +86,8 @@ async function track(c: Ctx) {
     createdAt: localHM(req.created_at, s.timezone),
     delayLeft: Math.max(0, req.visible_at - c.now),
     cancelled,
-    next: done ? null : isOpen(s, c.now) ? 15 : 60,
+    // ينتظر المعلم: نصف دقيقة تكفي. خرج أحدهم: أسرع ليظهر زر التأكيد
+    next: done ? null : !isOpen(s, c.now) ? 60 : rows.some((x) => x.status === 'out') ? 15 : 30,
     students: rows.map((x) => ({
       rsid: x.id, name: x.student_name, status: x.status,
       outAt: x.out_at ? localHM(x.out_at, s.timezone) : null, outBy: x.out_by,

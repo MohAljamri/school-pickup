@@ -7,6 +7,9 @@ import { insertRequest, settleAutoHanded, studentsByIds } from '../store/request
 
 const UNDO_SECONDS = 30;
 const MANUAL_BY: Record<string, string> = { guardian: 'ولي الأمر (مباشرة)', admin: 'إدارة المدرسة', other: 'جهة أخرى' };
+/** ما تتغيّر القائمة إلا بتغيّره؛ ما يتغيّر بمرور الوقت تغطيه قراءة كاملة دورية من الصفحة */
+const version = (rev: number, s: Session['settings'], open: boolean) => `${rev}.${+open}.${s.peak_mode}`;
+
 const like = (s: string) => `%${s.replace(/[\\%_]/g, '\\$&')}%`;
 
 const teacherSession = (c: Ctx) => requireRole(c, 'teacher', 'admin');
@@ -34,8 +37,11 @@ async function teacherList(c: Ctx) {
   const s = session.settings;
   const open = isOpen(s, c.now);
   await settleAutoHanded(c.env, s, c.now);
-  const day = localDay(c.now, s.timezone);
   const cls = c.url.searchParams.get('class') ?? '';
+  const rev = await c.env.DB.prepare('SELECT rev FROM class_rev WHERE class_name = ?').bind(cls).first<number>('rev');
+  const v = version(rev ?? 0, s, open);
+  if (c.url.searchParams.get('v') === v) return { unchanged: true };
+  const day = localDay(c.now, s.timezone);
   // العدّادات لا تحتاج تحديثاً كل 5 ثوانٍ. تُعدّ في الكود: GROUP BY يضاعف الصفوف المقروءة
   const withCounts = c.url.searchParams.get('counts') !== '0';
   const waiting = c.env.DB.prepare("SELECT class_name FROM request_students WHERE day = ? AND status IN ('new','hold') AND visible_at <= ?").bind(day, c.now);
@@ -48,8 +54,9 @@ async function teacherList(c: Ctx) {
     ...(withCounts ? [waiting] : []),
   ]);
   return {
+    v,
     open,
-    next: open ? 5 : 60,
+    next: !open ? 60 : rows!.results.some((x) => x.status !== 'handed') ? 5 : 10,
     waiting: counts ? tally(counts.results.map((x) => x.class_name)) : null,
     items: rows!.results.map((x) => ({
       rsid: x.id,
@@ -132,6 +139,9 @@ async function gateList(c: Ctx) {
   const session = await gateSession(c);
   const s = session.settings;
   await settleAutoHanded(c.env, s, c.now);
+  const open = isOpen(s, c.now);
+  const v = version(s.rev, s, open);
+  if (c.url.searchParams.get('v') === v) return { unchanged: true };
   const q = collapse(c.url.searchParams.get('q')).slice(0, 60);
   const binds: unknown[] = [localDay(c.now, s.timezone)];
   let where = "rs.status IN ('out','hold')";
@@ -145,8 +155,9 @@ async function gateList(c: Ctx) {
      WHERE rs.day = ?1 AND ${where} ORDER BY rs.status <> 'out', rs.out_at, rs.id LIMIT 200`,
   ).bind(...binds).all<Record<string, any>>();
   return {
-    open: isOpen(s, c.now),
-    next: isOpen(s, c.now) ? 5 : 60,
+    v,
+    open,
+    next: !open ? 60 : r.results.length ? 5 : 10,
     confirm: !s.peak_mode,
     items: r.results.map((x) => ({ ...x, outAt: x.outAt ? localHM(x.outAt, s.timezone) : null })),
   };

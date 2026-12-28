@@ -122,3 +122,44 @@ describe('gate', () => {
     expect((await gateList('أحمد')).items[0].status).toBe('handed');
   });
 });
+
+describe('polling only reads the list again when something changed', () => {
+  beforeEach(() => prepare());
+  const poll = async (path: string, cookie: string) => (await api('GET', path, undefined, cookie)).json;
+  const cls = '/api/teacher?counts=0&class=' + encodeURIComponent('1أ');
+
+  it('answers "unchanged" to a teacher until a request arrives or moves', async () => {
+    const first = await poll(cls, teacher);
+    expect(await poll(`${cls}&v=${first.v}`, teacher)).toEqual({ unchanged: true });
+    const rsid = await request(0);
+    const second = await poll(`${cls}&v=${first.v}`, teacher);
+    expect(second.items).toHaveLength(1);
+    await act('out', rsid);
+    expect((await poll(`${cls}&v=${second.v}`, teacher)).items[0].status).toBe('out');
+  });
+  it('does the same at the gate, and notices closing and peak mode', async () => {
+    const first = await poll('/api/gate', gate);
+    expect(await poll('/api/gate?v=' + first.v, gate)).toEqual({ unchanged: true });
+    await setSettings({ peak_mode: 1 });
+    const second = await poll('/api/gate?v=' + first.v, gate);
+    expect(second.confirm).toBe(false);
+    await setSettings({ service_day: null });
+    expect((await poll('/api/gate?v=' + second.v, gate)).open).toBe(false);
+  });
+  it('slows down when nobody is waiting', async () => {
+    expect((await poll(cls, teacher)).next).toBe(10);
+    expect((await poll('/api/gate', gate)).next).toBe(10);
+    await act('out', await request(0));
+    expect((await poll('/api/gate', gate)).next).toBe(5);
+  });
+});
+
+describe('one class is not disturbed by another', () => {
+  beforeEach(() => prepare());
+  it('stays "unchanged" for a teacher when the request is for a different class', async () => {
+    const cls = '/api/teacher?counts=0&class=' + encodeURIComponent('1أ');
+    const first = (await api('GET', cls, undefined, teacher)).json;
+    await request(1); // خالد في 2ب
+    expect((await api('GET', `${cls}&v=${first.v}`, undefined, teacher)).json).toEqual({ unchanged: true });
+  });
+});

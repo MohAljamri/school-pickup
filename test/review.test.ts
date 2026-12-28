@@ -51,7 +51,7 @@ describe('shared school network', () => {
     await db.prepare("UPDATE rate SET hits = 100 WHERE bucket = 'submit'").run();
     await db.prepare("UPDATE rate SET hits = 400 WHERE bucket = 'submit-day'").run();
     expect((await parentRequest([ids[1]!])).status).toBe(200);
-    await db.prepare("UPDATE rate SET hits = 150 WHERE bucket = 'submit'").run();
+    await db.prepare("UPDATE rate SET hits = 400 WHERE bucket = 'submit'").run();
     expect((await parentRequest([ids[2]!])).status).toBe(429);
   });
   it('one login tries the roles of the page, and typos there do not lock the admin page', async () => {

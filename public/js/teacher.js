@@ -52,17 +52,25 @@ function askHold(rsid) {
   $('hold').showModal();
 }
 
-let tick = 0;
+// تُطلب القائمة كاملة كل دقيقة، وما بينها لا تُقرأ إلا إن تغيّر شيء
+let seen = { cls: '', v: '' }, fullAt = 0, wait = 5, undoing = false;
 const refresh = poll(async () => {
   const cls = $('cls').value;
-  // عدّادات الصفوف كل سادس تحديث (30 ثانية) توفيراً لقراءات القاعدة
-  const r = await api('GET', `/api/teacher?counts=${tick++ % 6 ? 0 : 1}&class=${encodeURIComponent(cls)}`);
+  const due = Date.now() - fullAt >= 60000 || seen.cls !== cls;
+  // عدّ الصفوف مع القراءة الدورية وحدها؛ والتراجع يحتاج عدّاً تنازلياً فيُقرأ كل مرة
+  const since = due || undoing ? '' : `&v=${seen.v}`;
+  const r = await api('GET', `/api/teacher?counts=${due ? 1 : 0}&class=${encodeURIComponent(cls)}${since}`);
   if (expired(r)) return null;
   if (!r.ok) { show(r.data); return 15; }
   const d = r.data;
+  if (d.unchanged) return wait;
   $('closed').hidden = d.open;
   $('manual-open').hidden = !d.open;
   if (cls !== $('cls').value) return 1;
+  seen = { cls, v: d.v };
+  wait = d.next;
+  if (due) fullAt = Date.now();
+  undoing = d.items.some((s) => s.undoLeft > 0);
   if (d.waiting) await loadClasses(d.waiting);
   const order = { new: 0, hold: 1, out: 2, handed: 3 };
   const items = d.items.sort((a, b) => order[a.status] - order[b.status]);

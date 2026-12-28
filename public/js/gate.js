@@ -6,15 +6,22 @@ const ring = sounder($('sound'));
 const STATUS = { new: ['لم يخرج', ''], hold: ['متوقف مؤقتاً', 'warn'], out: ['ينتظر الاستلام', 'ok'], handed: ['سُلِّم', 'ok'] };
 
 let asking = 0, failed = '';
+let seen = '', fullAt = 0, wait = 5;
 const refresh = poll(async () => {
   const q = $('q').value.trim();
-  const r = await api('GET', '/api/gate?q=' + encodeURIComponent(q));
+  // البحث يُقرأ كاملاً؛ وبدونه لا تُقرأ القائمة إلا إن تغيّر شيء أو مضى نصف دقيقة
+  const due = q || Date.now() - fullAt >= 30000;
+  const r = await api('GET', '/api/gate?q=' + encodeURIComponent(q) + (due ? '' : '&v=' + seen));
   if (expired(r)) return null;
   if (!r.ok) { $('msg').textContent = errorText(r.data); $('msg').hidden = false; return 15; }
   if (q !== $('q').value.trim()) return 1;
   const d = r.data;
   $('msg').textContent = failed;
   $('msg').hidden = !failed;
+  if (d.unchanged) return wait;
+  wait = d.next;
+  seen = q ? '' : d.v;
+  fullAt = q ? 0 : Date.now();
   $('closed').hidden = d.open;
   $('peak').hidden = d.confirm;
   sync($('list'), d.items, {

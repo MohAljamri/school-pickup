@@ -44,7 +44,8 @@ async function cost(method: string, path: string, cookie = '', body?: unknown) {
 }
 
 /** يوم مزدحم: 30 معلماً وشاشتا استقبال لساعة كاملة، 400 طلب يتابعها أصحابها 10 دقائق */
-const DAY = { teacherPolls: 30 * 720, gatePolls: 2 * 720, requests: 400, searches: 1200, tracks: 400 * 40, actions: 400 };
+// المعلم: قراءة كاملة كل دقيقة، وتغيّر في صفه نحو مرة من كل 8. الاستقبال: كل نصف دقيقة، وما بينها متغيّر دائماً
+const DAY = { teacherFull: 30 * 60, teacherChanged: 30 * 660 / 8, teacherSame: 30 * 660 * 7 / 8, gateFull: 2 * 120, gateChanged: 2 * 600, requests: 400, searches: 1200, coldSearches: 200, tracks: 400 * 20, actions: 400 };
 
 describe('busy day stays under half of the free limits', () => {
   it('requests, rows read, rows written, queries per call', async () => {
@@ -76,10 +77,13 @@ describe('busy day stays under half of the free limits', () => {
     const cls = encodeURIComponent('صف 1');
     const ids = (await db.prepare('SELECT id FROM students ORDER BY id DESC LIMIT 1').all<{ id: number }>()).results.map((x) => x.id);
 
+    const version = (await cost('GET', '/api/teacher?counts=0&class=' + cls, teacher)).json.v as string;
     const ops = {
+      teacherSame: await cost('GET', `/api/teacher?counts=0&v=${version}&class=${cls}`, teacher),
       teacher: await cost('GET', '/api/teacher?counts=0&class=' + cls, teacher),
       teacherCounts: await cost('GET', '/api/teacher?class=' + cls, teacher),
       gate: await cost('GET', '/api/gate', gate),
+      searchCold: await cost('POST', '/api/search', '', { q: 'التجريبي' }),
       search: await cost('POST', '/api/search', '', { q: 'التجريبي' }),
       request: await cost('POST', '/api/request', '', { name: 'أبو أحمد', phone: '33123456', studentIds: ids }),
     };
@@ -90,16 +94,17 @@ describe('busy day stays under half of the free limits', () => {
     const handed = await cost('POST', '/api/gate/handed', gate, { rsid });
 
     const total = (k: 'read' | 'written') =>
-      (ops.teacher[k] * 5 + ops.teacherCounts[k]) / 6 * DAY.teacherPolls + ops.gate[k] * DAY.gatePolls + ops.search[k] * DAY.searches +
+      ops.teacherCounts[k] * DAY.teacherFull + ops.teacher[k] * DAY.teacherChanged + ops.teacherSame[k] * DAY.teacherSame +
+      ops.gate[k] * (DAY.gateFull + DAY.gateChanged) + ops.search[k] * DAY.searches + ops.searchCold[k] * DAY.coldSearches +
       ops.request[k] * DAY.requests + track[k] * DAY.tracks + (out[k] + handed[k]) * DAY.actions;
-    const requests = DAY.teacherPolls + DAY.gatePolls + DAY.requests + DAY.searches + DAY.tracks + DAY.actions * 2;
+    const requests = DAY.teacherFull + DAY.teacherChanged + DAY.teacherSame + DAY.gateFull + DAY.gateChanged + DAY.requests + DAY.searches + DAY.tracks + DAY.actions * 2;
     const report = {
       requests, rowsRead: total('read'), rowsWritten: total('written'),
-      per: Object.fromEntries(Object.entries({ teacher: ops.teacher, teacherCounts: ops.teacherCounts, gate: ops.gate, search: ops.search, request: ops.request, track, out, handed }).map(([k, v]) => [k, [v!.read, v!.written, v!.queries]])),
+      per: Object.fromEntries(Object.entries({ teacherSame: ops.teacherSame, teacher: ops.teacher, teacherCounts: ops.teacherCounts, gate: ops.gate, searchCold: ops.searchCold, search: ops.search, request: ops.request, track, out, handed }).map(([k, v]) => [k, [v!.read, v!.written, v!.queries]])),
     };
     console.log(JSON.stringify(report));
     expect(report.requests).toBeLessThan(50_000);
-    expect(report.rowsRead).toBeLessThan(2_500_000);
+    expect(report.rowsRead).toBeLessThan(1_000_000);
     expect(report.rowsWritten).toBeLessThan(50_000);
     for (const [, , queries] of Object.values(report.per)) expect(queries).toBeLessThanOrEqual(50);
   });

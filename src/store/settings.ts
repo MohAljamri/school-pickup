@@ -21,6 +21,8 @@ export interface Settings {
   epoch_gate: number;
   epoch_admin: number;
   session_key: string;
+  rev: number;
+  roster_rev: number;
 }
 
 export const getSettings = (env: Env): Promise<Settings | null> => env.DB.prepare('SELECT * FROM settings WHERE id = 1').first<Settings>();
