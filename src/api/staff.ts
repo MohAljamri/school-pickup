@@ -12,11 +12,15 @@ const like = (s: string) => `%${s.replace(/[\\%_]/g, '\\$&')}%`;
 const teacherSession = (c: Ctx) => requireRole(c, 'teacher', 'admin');
 const gateSession = (c: Ctx) => requireRole(c, 'gate', 'admin');
 
+/** المدير يعمل باسم «الإدارة» دون اختيار اسم */
+const actorId = (s: Session) => s.staffId ?? (s.role === 'admin' ? 0 : null);
+
 /** الإجراء يتطلب خدمة مفتوحة واسماً مختاراً */
 function mustAct(c: Ctx, s: Session): number {
   if (!isOpen(s.settings, c.now)) throw new HttpError(403, 'closed');
-  if (s.staffId === null) throw new HttpError(409, 'name_required');
-  return s.staffId;
+  const id = actorId(s);
+  if (id === null) throw new HttpError(409, 'name_required');
+  return id;
 }
 
 async function changed(stmt: D1PreparedStatement) {
@@ -53,7 +57,7 @@ async function teacherList(c: Ctx) {
       badge: x.geo_status === 'inside' || x.released_at ? 'near' : x.geo_status === 'off' || x.geo_status === 'unset' ? 'none' : 'late',
       outAt: x.out_at ? localHM(x.out_at, s.timezone) : null,
       outBy: x.out_by,
-      undoLeft: session.staffId !== null && x.out_staff_id === session.staffId && x.status === 'out' ? Math.max(0, UNDO_SECONDS - (c.now - x.out_at)) : 0,
+      undoLeft: x.out_staff_id === actorId(session) && x.status === 'out' ? Math.max(0, UNDO_SECONDS - (c.now - x.out_at)) : 0,
     })),
   };
 }

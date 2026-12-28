@@ -57,7 +57,7 @@ async function loadPeople() {
 }
 $('save-staff').onclick = async () => {
   const r = await call('PUT', '/api/admin/staff', { names: $('staff').value.split('\n') });
-  if (r.ok) { note(`حُفظ ${r.data.count} اسماً`); loadPeople(); }
+  if (r.ok) { note(`حُفظت أسماء الموظفين: ${r.data.count}`); loadPeople(); }
 };
 $('file').onchange = async () => {
   const file = $('file').files[0];
@@ -77,21 +77,21 @@ $('file').onchange = async () => {
     return void ($('preview').textContent = 'تعذّرت قراءة الملف. احفظه بصيغة xlsx أو CSV (UTF-8).');
   }
   const classes = new Set(students.map((s) => s.class));
-  $('preview').textContent = `في الملف ${students.length} طالباً في ${classes.size} صفاً. أول اسم: ${students[0]?.name ?? '—'} (${students[0]?.class ?? '—'})`;
+  $('preview').textContent = `عدد الطلبة في الملف: ${students.length} · عدد الصفوف: ${classes.size} · أول اسم: ${students[0]?.name ?? '—'} (${students[0]?.class ?? '—'})`;
   $('import').disabled = !students.length;
 };
 $('import').onclick = async () => {
   const mode = $('replace').checked ? 'replace' : 'append';
-  if (mode === 'replace' && !confirm(`ستُستبدل قائمة الطلاب كلها بـ ${students.length} طالباً. متابعة؟`)) return;
+  if (mode === 'replace' && !confirm(`ستُستبدل قائمة الطلاب كلها بقائمة الملف (${students.length}). متابعة؟`)) return;
   $('import').disabled = true;
   let added = 0;
   for (let i = 0; i < students.length; i += 200) {
     const r = await call('POST', '/api/admin/students', { rows: students.slice(i, i + 200), mode, first: i === 0 });
-    if (!r.ok) return note(`توقف الاستيراد بعد ${added} طالباً. أعد المحاولة مع «استبدال».`, 'err');
+    if (!r.ok) return note(`توقف الاستيراد عند ${added}. أعد المحاولة مع «استبدال».`, 'err');
     added += r.data.added;
     $('preview').textContent = `جارٍ الاستيراد… ${added} من ${students.length}`;
   }
-  note(`تم استيراد ${added} طالباً`);
+  note(`تم الاستيراد. عدد الطلبة: ${added}`);
   $('preview').textContent = '';
   $('file').value = '';
   loadPeople();

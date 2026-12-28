@@ -43,6 +43,14 @@ describe('teacher', () => {
     const r = await Promise.all([act('out', id), act('out', id)]);
     expect(r.map((x) => x.status).sort()).toEqual([200, 409]);
   });
+  it('lets the admin act and undo without choosing a name', async () => {
+    const id = await request();
+    const admin = await login('admin');
+    expect((await act('out', id, admin)).status).toBe(200);
+    expect((await list(admin)).items[0]).toMatchObject({ outBy: 'الإدارة' });
+    expect((await list(admin)).items[0].undoLeft).toBeGreaterThan(25);
+    expect((await act('undo', id, admin)).status).toBe(200);
+  });
   it('holds then releases', async () => {
     const id = await request();
     expect((await act('hold', id, teacher, { note: 'في المرافق' })).status).toBe(200);
