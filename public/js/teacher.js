@@ -1,4 +1,4 @@
-import { $, api, el, errorText, poll, sounder } from './common.js';
+import { $, api, el, empty, errorText, icon, poll, sounder, sync } from './common.js';
 import { expired, signIn } from './staff.js';
 
 await signIn({ roles: ['teacher', 'admin'], needName: true });
@@ -29,16 +29,20 @@ async function act(what, body) {
 
 function card(s) {
   const open = s.status === 'new' || s.status === 'hold';
-  const wait = open ? ` · ينتظر ${Math.floor(s.waitSec / 60)} د` : '';
-  const out = s.outAt ? ` · خرج ${s.outAt}${s.outBy ? ' (' + s.outBy + ')' : ''}` : '';
-  return el('div', 'item', null, {},
-    el('div', '', null, {}, el('b', '', s.student), el('small', '', `طُلب ${s.requestedAt}${wait}${out}`), s.note && s.status === 'hold' ? el('small', '', s.note) : null),
+  const wait = open ? `، ينتظر ${Math.floor(s.waitSec / 60)} د` : '';
+  const out = s.outAt ? `، خرج ${s.outAt}${s.outBy ? ' (' + s.outBy + ')' : ''}` : '';
+  const node = el('div', 'item', null, {},
+    el('div', 'who-row', null, {},
+      el('span', 'avatar', s.student.trim()[0]),
+      el('div', '', null, {}, el('b', '', s.student), el('small', '', `طُلب ${s.requestedAt}${wait}${out}`), s.note && s.status === 'hold' ? el('small', '', s.note) : null)),
     el('div', 'row', null, {},
       el('span', 'badge ' + STATUS[s.status][1], STATUS[s.status][0]),
       BADGE[s.badge] && open ? el('span', 'badge ' + BADGE[s.badge][1], BADGE[s.badge][0]) : null,
-      open ? el('button', '', 'خرج', { type: 'button', onclick: () => act('out', { rsid: s.rsid }) }) : null,
-      s.status === 'new' ? el('button', 'sec', 'إيقاف مؤقت', { type: 'button', onclick: () => askHold(s.rsid) }) : null,
+      s.status === 'new' ? el('button', 'sec', null, { type: 'button', onclick: () => askHold(s.rsid), ariaLabel: 'إيقاف مؤقت', title: 'إيقاف مؤقت' }, icon('pause')) : null,
+      open ? el('button', 'sun', null, { type: 'button', onclick: () => act('out', { rsid: s.rsid }) }, icon('walk'), 'خرج') : null,
       s.undoLeft > 0 ? el('button', 'sec', `تراجع (${s.undoLeft})`, { type: 'button', onclick: () => act('undo', { rsid: s.rsid }) }) : null));
+  node.dataset.status = s.status;
+  return node;
 }
 
 function askHold(rsid) {
@@ -62,7 +66,12 @@ const refresh = poll(async () => {
   if (d.waiting) await loadClasses(d.waiting);
   const order = { new: 0, hold: 1, out: 2, handed: 3 };
   const items = d.items.sort((a, b) => order[a.status] - order[b.status]);
-  $('list').replaceChildren(...(items.length ? items.map(card) : [el('p', 'muted', 'لا توجد طلبات لهذا الصف.')]));
+  sync($('list'), items, {
+    key: (s) => s.rsid,
+    build: card,
+    sig: (s) => JSON.stringify({ ...s, waitSec: Math.floor(s.waitSec / 60) }),
+    none: () => empty('لا طلبات لهذا الصف الآن'),
+  });
   ring(items.filter((s) => s.status === 'new').map((s) => s.rsid));
   return d.next;
 });

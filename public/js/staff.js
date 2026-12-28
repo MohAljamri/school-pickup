@@ -2,15 +2,15 @@ import { $, api, el, errorText } from './common.js';
 
 /** شاشة الدخول ثم اختيار الاسم. تعيد بيانات الجلسة عند اكتمالها */
 export async function signIn({ roles, needName }) {
-  const main = $('main'), box = el('section', 'card');
-  main.before(box);
+  const main = $('main'), box = el('section', 'card'), shell = el('main', '', null, {}, box);
+  main.before(shell);
   main.hidden = true;
   let me = await api('GET', '/api/me');
   if (!me.ok || !roles.includes(me.data.role)) {
     await new Promise((done) => {
       const input = el('input', '', null, { type: 'password', id: 'code', autocomplete: 'current-password', required: true });
       const err = el('p', 'err', null, { hidden: true });
-      const form = el('form', '', null, {}, el('label', '', 'رمز الدخول', { htmlFor: 'code' }), input, err, el('button', 'block', 'دخول'));
+      const form = el('form', '', null, {}, el('label', '', 'رمز الدخول', { htmlFor: 'code' }), input, err, el('button', 'block big', 'دخول'));
       form.onsubmit = async (ev) => {
         ev.preventDefault();
         const r = await api('POST', '/api/login', { roles, code: input.value });
@@ -33,10 +33,10 @@ export async function signIn({ roles, needName }) {
     });
     me = await api('GET', '/api/me');
   }
-  box.remove();
+  shell.remove();
   main.hidden = false;
   $('school').textContent = me.data.school;
-  $('who').replaceChildren(me.data.name ? `${me.data.name} · ` : '', el('button', 'sec', 'خروج', {
+  $('who').replaceChildren(me.data.name ? me.data.name : '', el('button', 'sec', 'خروج', {
     type: 'button',
     onclick: async () => { await api('POST', '/api/logout', {}); location.reload(); },
   }));

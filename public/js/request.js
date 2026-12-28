@@ -1,4 +1,4 @@
-import { $, api, el, errorText } from './common.js';
+import { $, api, el, errorText, icon, sync } from './common.js';
 
 const picked = new Map();
 let state, position = null, skipGeo = false, seq = 0, timer;
@@ -20,9 +20,12 @@ try {
 
 // ---- اختيار الطلبة ----
 function paintChosen() {
-  $('chosen').replaceChildren(...[...picked.values()].map((s) => el('div', 'item', null, {},
-    el('div', '', null, {}, el('b', '', s.name), el('small', '', s.class)),
-    el('button', 'sec', 'إزالة', { type: 'button', onclick: () => { picked.delete(s.id); paintChosen(); } }))));
+  sync($('chosen'), [...picked.values()], {
+    key: (s) => s.id,
+    build: (s) => el('div', 'item', null, {},
+      el('div', 'who-row', null, {}, el('span', 'avatar', s.name.trim()[0]), el('div', '', null, {}, el('b', '', s.name), el('small', '', s.class))),
+      el('button', 'sec', null, { type: 'button', ariaLabel: `إزالة ${s.name}`, onclick: () => { picked.delete(s.id); paintChosen(); } }, icon('x'))),
+  });
   $('send').textContent = picked.size ? `إرسال الطلب (${picked.size})` : 'إرسال الطلب';
 }
 
@@ -35,11 +38,11 @@ $('q').addEventListener('input', () => {
     if (mine !== seq) return;
     const list = r.data.students ?? [];
     if (!r.ok || !list.length) return $('results').replaceChildren(el('p', 'muted', r.ok ? 'لا توجد نتيجة. اكتب اسم الطالب لا رقمه.' : errorText(r.data)));
-    $('results').replaceChildren(...list.map((s) => el('button', 'sec block', `+ ${s.name} — ${s.class}`, {
+    $('results').replaceChildren(...list.map((s) => el('button', 'sec chip-add', null, {
       type: 'button',
       disabled: picked.has(s.id),
       onclick: () => { picked.set(s.id, s); paintChosen(); fail('students'); $('q').value = ''; $('results').replaceChildren(); },
-    })), list.length === 8 ? el('p', 'muted', 'تظهر أول 8 نتائج. أكمل كتابة الاسم إن لم تجده.') : '');
+    }, el('span', '', `${s.name}، ${s.class}`), icon('plus'))), list.length === 8 ? el('p', 'muted', 'تظهر أول 8 نتائج. أكمل كتابة الاسم إن لم تجده.') : '');
   }, 300);
 });
 
@@ -77,6 +80,7 @@ async function send() {
   const name = $('name').value.trim(), phone = $('phone').value.trim();
   if ($('remember').checked) localStorage.setItem('me', JSON.stringify({ n: name, p: phone })); else localStorage.removeItem('me');
   $('send').disabled = true;
+  $('send').classList.add('busy');
   let pos = null;
   if (state.geo && position) {
     position = (await locate()) ?? position;
@@ -84,6 +88,7 @@ async function send() {
   }
   const r = await api('POST', '/api/request', { name, phone, studentIds: [...picked.keys()], pos });
   $('send').disabled = false;
+  $('send').classList.remove('busy');
   if (r.ok) return void (location.href = '/track?t=' + encodeURIComponent(r.data.token));
   const e = r.data.error;
   const msg = errorText(r.data) + (e === 'duplicate' && r.data.student ? `: ${r.data.student}. راجع الإدارة إن لم تكن أنت من طلبه.` : '');

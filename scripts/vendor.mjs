@@ -11,3 +11,10 @@ writeFileSync('public/vendor/LICENSES.txt', [
   readFileSync('node_modules/read-excel-file/LICENSE', 'utf8'),
   `qrcode-generator ${version('qrcode-generator')} — MIT License — Copyright (c) 2009 Kazuhiko Arase`,
 ].join('\n\n'));
+
+// خط الإسكندرية (رخصة OFL) مستضاف مع الأداة: لا طلبات لطرف ثالث
+mkdirSync('public/vendor/fonts', { recursive: true });
+for (const set of ['arabic', 'latin']) {
+  copyFileSync(`node_modules/@fontsource-variable/alexandria/files/alexandria-${set}-wght-normal.woff2`, `public/vendor/fonts/alexandria-${set}.woff2`);
+}
+copyFileSync('node_modules/@fontsource-variable/alexandria/LICENSE', 'public/vendor/fonts/OFL.txt');

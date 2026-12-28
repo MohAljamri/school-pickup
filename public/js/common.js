@@ -10,6 +10,69 @@ export function el(tag, cls, text, props = {}, ...children) {
   return e;
 }
 
+const ICONS = {
+  bell: 'M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0',
+  mute: 'M8.6 4.6A6 6 0 0 1 18 9c0 3 .6 5 1.2 6.2M16 16.5H3.500S6 15 6 9M10 20a2.200 2.2 0 0 0 4 0M3 3l18 18',
+  check: 'M4.5 12.500l5 5L19.500 7',
+  plus: 'M12 5v14M5 12h14',
+  x: 'M6 6l12 12M18 6L6 18',
+  send: 'M5 12l15-7-5 15-3-6z',
+  walk: 'M13 5.5a1.5 1.5 0 1 0 0-.01M10 21l2-6-2.5-2.5 1-4.500 3 2.500 3 1M9 9l-3 2v3M13.500 15l2 6',
+  hand: 'M7 12V6.500a1.500 1.500 0 0 1 3 0V11V4.500a1.500 1.500 0 0 1 3 0V11V5.500a1.500 1.500 0 0 1 3 0V13V8.500a1.500 1.500 0 0 1 3 0V14c0 4-3 7-7 7-3 0-4.500-1.500-7-5.500-1-1.700 1-3 2.500-1z',
+  door: 'M5 21V11a7 7 0 0 1 14 0v10M3 21h18M15 14v.010',
+  pause: 'M9 6v12M15 6v12',
+};
+
+export function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'i');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+export const empty = (text, name = 'door') => el('div', 'empty', null, {}, icon(name), el('span', '', text));
+
+/**
+ * يحدّث القائمة في مكانها: ما لم يتغير يبقى، والجديد يدخل بحركة، والمزال يخرج بحركة.
+ * build(item) يعيد عنصر الصف؛ sig(item) يحدد متى يُعاد رسم محتواه.
+ */
+export function sync(box, items, { key, build, sig = JSON.stringify, none }) {
+  const have = new Map([...box.children].filter((n) => n.dataset.key && !n.classList.contains('leave')).map((n) => [n.dataset.key, n]));
+  box.querySelector(':scope > .empty')?.remove();
+  let at = 0, fresh = 0;
+  for (const item of items) {
+    const k = String(key(item)), s = sig(item);
+    let node = have.get(k);
+    if (!node) {
+      node = build(item);
+      node.classList.add('enter');
+      node.style.setProperty('--i', fresh++);
+    } else if (node.dataset.sig !== s) {
+      const next = build(item);
+      if (node.dataset.status !== next.dataset.status) node.classList.add('changed');
+      if (next.dataset.status) node.dataset.status = next.dataset.status;
+      node.replaceChildren(...next.childNodes);
+    }
+    have.delete(k);
+    Object.assign(node.dataset, { key: k, sig: s });
+    node.onanimationend = (ev) => { if (ev.target === node && ev.animationName !== 'leave') node.classList.remove('enter', 'changed'); };
+    while (box.children[at]?.classList.contains('leave')) at++;
+    if (box.children[at] !== node) box.insertBefore(node, box.children[at] ?? null);
+    at++;
+  }
+  for (const node of have.values()) {
+    node.classList.remove('enter', 'changed');
+    node.classList.add('leave');
+    setTimeout(() => node.remove(), 320);
+  }
+  if (!items.length && none) box.append(none());
+}
+
 export async function api(method, path, body) {
   try {
     const res = await fetch(path, {
@@ -89,7 +152,7 @@ function beep() {
 /** زر تشغيل الصوت؛ المتصفح يشترط لمسة قبل أي صوت. يعيد دالة تنبّه عند ظهور معرّف جديد */
 export function sounder(button) {
   let on = localStorage.getItem('sound') !== '0', seen = null;
-  const paint = () => { button.textContent = on ? '🔔 التنبيه الصوتي مفعّل' : '🔕 التنبيه الصوتي متوقف'; button.setAttribute('aria-pressed', on); };
+  const paint = () => { button.replaceChildren(icon(on ? 'bell' : 'mute'), on ? 'التنبيه الصوتي مفعّل' : 'التنبيه الصوتي متوقف'); button.setAttribute('aria-pressed', on); };
   const unlock = () => { audio ??= new AudioContext(); audio.resume(); };
   document.addEventListener('pointerdown', unlock, { once: true });
   button.addEventListener('click', () => { on = !on; localStorage.setItem('sound', on ? '1' : '0'); unlock(); paint(); if (on) setTimeout(beep, 100); });

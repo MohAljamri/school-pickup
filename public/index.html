@@ -1,13 +1,16 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>طلب استلام طالب</title><link rel="stylesheet" href="/css/app.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>طلب استلام طالب</title><meta name="theme-color" content="#0b3a43">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b3a43'/%3E%3Cpath d='M14 52V30a18 18 0 0 1 36 0v22' fill='none' stroke='%23f4ae2b' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='34' r='7' fill='%23f4ae2b'/%3E%3C/svg%3E">
+<link rel="preload" href="/vendor/fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/app.css"></head>
 <body>
-<header><h1 id="school">طلب استلام طالب</h1><p>أرسل الطلب ثم تابع خروج الطالب إلى نقطة الاستلام</p></header>
+<header class="gate"><div class="arches" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="gate-in"><svg class="mark" viewBox="0 0 52 60" aria-hidden="true"><path d="M4 57V26a22 22 0 0 1 44 0v31" fill="none" stroke="#f4ae2b" stroke-width="4" stroke-linecap="round"/><circle cx="26" cy="28" r="7" fill="#f4ae2b"/><path d="M15 57v-7a11 11 0 0 1 22 0v7" fill="none" stroke="#f3faf9" stroke-width="4" stroke-linecap="round"/></svg><h1 id="school">طلب استلام طالب</h1><p>أرسل الطلب، وتابع خروج ابنك حتى يصل إليك</p></div></header>
 <main id="main">
   <div id="closed" class="note" hidden><b>الخدمة متوقفة حالياً</b><br>سيعمل هذا الرابط عند تفعيلها من المدرسة.</div>
   <form id="form" novalidate autocomplete="off" hidden>
     <section class="card">
-      <h2>بيانات المستلم</h2>
+      <h2>من سيستلم؟</h2>
       <label for="name">اسم المستلم</label><input id="name" maxlength="120" autocomplete="name">
       <p id="name-e" class="err" role="alert" hidden></p>
       <label for="phone">رقم الهاتف</label><input id="phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" dir="ltr">
@@ -25,7 +28,7 @@
     <div id="geo" class="note" hidden><b id="geo-t"></b><p id="geo-d"></p><button id="geo-b" type="button" class="sec">السماح بتحديد موقعي</button></div>
     <div id="remind" class="note warn" role="alert" hidden><b>موقعك غير محدد</b><p id="remind-d"></p><div class="row"><button id="remind-on" type="button">تفعيل الموقع</button><button id="remind-skip" type="button" class="sec">أرسل دون موقع</button></div></div>
     <p id="top-e" class="note err" role="alert" hidden></p>
-    <button id="send" class="block">إرسال الطلب</button>
+    <div class="sticky"><button id="send" class="sun big">إرسال الطلب</button></div>
   </form>
 </main>
 <script type="module" src="/js/request.js"></script>

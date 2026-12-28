@@ -1,4 +1,4 @@
-import { $, api, el, errorText } from './common.js';
+import { $, api, el, empty, errorText } from './common.js';
 import { decodeCsv, duplicates, parseCsv, toStudents } from './students-file.js';
 import { expired, signIn } from './staff.js';
 
@@ -7,11 +7,10 @@ await signIn({ roles: ['admin'], needName: false });
 let noteTimer;
 function note(text, kind = 'ok') {
   $('msg').textContent = text;
-  $('msg').className = 'note ' + kind;
+  $('msg').className = 'note toast ' + kind;
   $('msg').hidden = false;
   clearTimeout(noteTimer);
   noteTimer = setTimeout(() => { $('msg').hidden = true; }, 6000);
-  $('msg').scrollIntoView({ block: 'nearest' });
 }
 async function call(method, path, body) {
   const r = await api(method, path, body);
@@ -40,10 +39,11 @@ $('print').onclick = () => window.print();
 
 async function loadService() {
   const s = (await call('GET', '/api/state')).data;
-  $('state').textContent = s.open ? 'الخدمة تعمل' : 'الخدمة متوقفة';
-  $('state').className = 'badge ' + (s.open ? 'ok' : 'warn');
+  $('state').textContent = s.open ? 'تعمل وتستقبل الطلبات' : 'متوقفة';
+  $('lamp').className = 'lamp' + (s.open ? ' on' : '');
+  $('poster-school').textContent = s.school;
   $('toggle').textContent = s.open ? 'إيقاف الخدمة' : 'تشغيل الخدمة';
-  $('toggle').className = s.open ? 'danger' : '';
+  $('toggle').className = s.open ? 'big danger' : 'big sun';
   $('toggle').onclick = async () => { await call('POST', '/api/admin/service', { on: !s.open }); loadService(); };
 }
 
@@ -121,7 +121,7 @@ async function loadToday() {
           await call('POST', '/api/admin/cancel', { requestId: x.requestId });
           loadToday();
         },
-      }) : null))) : [el('p', 'muted', 'لا توجد طلبات.')]));
+      }) : null))) : [empty('لا توجد طلبات اليوم')]));
 }
 let searchTimer;
 $('today-q').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadToday, 300); };
@@ -132,7 +132,16 @@ $('from').value = $('to').value = localDate;
 async function loadStats() {
   const r = await call('GET', `/api/admin/stats?from=${$('from').value}&to=${$('to').value}`);
   if (!r.ok) return;
-  const row = (x, label) => el('tr', '', null, {}, ...[label ?? x.class, x.total, x.viaRequest, x.manual, x.handed, x.pending, x.avgWaitMin ?? '—'].map((v) => el(label ? 'th' : 'td', '', String(v))));
+  const most = Math.max(1, ...r.data.rows.map((x) => x.total));
+  const row = (x, label) => {
+    const tr = el('tr', '', null, {}, ...[label ?? x.class, x.total, x.viaRequest, x.manual, x.handed, x.pending, x.avgWaitMin ?? '—'].map((v) => el(label ? 'th' : 'td', '', String(v))));
+    if (!label) {
+      const bar = el('i', 'bar');
+      bar.style.width = (x.total / most) * 100 + '%';
+      tr.children[1].append(bar);
+    }
+    return tr;
+  };
   $('stats').replaceChildren(...r.data.rows.map((x) => row(x)), row(r.data.total, 'المجموع'));
 }
 $('load-stats').onclick = loadStats;

@@ -1,10 +1,13 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>الإدارة</title><link rel="stylesheet" href="/css/app.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>الإدارة</title><meta name="theme-color" content="#0b3a43">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b3a43'/%3E%3Cpath d='M14 52V30a18 18 0 0 1 36 0v22' fill='none' stroke='%23f4ae2b' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='34' r='7' fill='%23f4ae2b'/%3E%3C/svg%3E">
+<link rel="preload" href="/vendor/fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/app.css"></head>
 <body>
-<header><h1 id="school">الإدارة</h1><p id="who"></p></header>
+<header class="gate wide-head"><div class="arches" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="gate-in"><svg class="mark" viewBox="0 0 52 60" aria-hidden="true"><path d="M4 57V26a22 22 0 0 1 44 0v31" fill="none" stroke="#f4ae2b" stroke-width="4" stroke-linecap="round"/><circle cx="26" cy="28" r="7" fill="#f4ae2b"/><path d="M15 57v-7a11 11 0 0 1 22 0v7" fill="none" stroke="#f3faf9" stroke-width="4" stroke-linecap="round"/></svg><h1 id="school">الإدارة</h1><p id="who" class="who"></p></div></header>
 <main id="main" class="wide">
-  <p id="msg" class="note" role="status" hidden></p>
+  <p id="msg" class="note toast" role="status" hidden></p>
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" data-tab="service">الخدمة والرابط</button>
     <button type="button" role="tab" data-tab="people">الطلبة والموظفون</button>
@@ -14,8 +17,8 @@
   </nav>
 
   <div data-panel="service">
-    <section class="card"><h2>حالة الخدمة</h2><p><span id="state" class="badge"></span></p><button id="toggle" type="button"></button></section>
-    <section class="card print"><h2>رابط أولياء الأمور</h2><img id="qr" class="qr" alt="رمز QR لرابط طلب الاستلام"><p id="link" class="ltr"></p><div class="row no-print"><button id="copy" type="button" class="sec">نسخ الرابط</button><button id="print" type="button" class="sec">طباعة</button></div></section>
+    <section class="card power"><div><h2>حالة الخدمة</h2><p><span id="lamp" class="lamp"></span><span id="state"></span></p></div><button id="toggle" type="button" class="big"></button></section>
+    <section class="card print poster"><h2 id="poster-school"></h2><p class="muted">امسح الرمز لطلب استلام ابنك</p><div class="qr-frame"><img id="qr" class="qr" alt="رمز QR لرابط طلب الاستلام"></div><p id="link" class="ltr muted" style="text-align:center"></p><div class="row no-print"><button id="copy" type="button" class="sec">نسخ الرابط</button><button id="print" type="button" class="sec">طباعة الملصق</button></div></section>
     <section class="card"><h2>صفحات الموظفين</h2><p class="row"><a class="btn sec" href="/teacher">المعلم</a><a class="btn sec" href="/gate">الاستقبال</a></p></section>
   </div>
 

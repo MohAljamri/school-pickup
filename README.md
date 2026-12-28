@@ -24,7 +24,7 @@ npm run dev
 npm test
 ```
 
-المكتبتان في `public/vendor` منسوختان من npm بالأمر `npm run vendor` (الرخص في `public/vendor/LICENSES.txt`).
+المكتبتان في `public/vendor` منسوختان من npm بالأمر `npm run vendor` (الرخص في `public/vendor/LICENSES.txt`). وخط Alexandria مستضاف مع الأداة في `public/vendor/fonts` برخصة OFL.
 
 ## الرخصة
 

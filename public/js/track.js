@@ -1,9 +1,50 @@
-import { $, api, el, errorText, poll } from './common.js';
+import { $, api, el, errorText, icon, poll, sync } from './common.js';
 
 const token = new URLSearchParams(location.search).get('t') ?? '';
 const base = '/api/track/' + encodeURIComponent(token);
-const LABEL = { new: ['بانتظار المعلم', ''], hold: ['متوقف مؤقتاً', 'warn'], out: ['خرج من الصف', 'ok'], handed: ['تم التسليم', 'ok'], cancelled: ['أُلغي', 'warn'] };
+const STOPS = [['send', 'وصل طلبك'], ['walk', 'خرج من الصف'], ['check', 'صار معك']];
+const AT = { new: 0, hold: 0, out: 1, handed: 2, cancelled: 0 };
 let asking = 0;
+
+/** يبني بطاقة الطالب مرة واحدة؛ التحديث يغيّر حالتها في مكانها حتى يتحرك المسار */
+function pass(s) {
+  const node = el('section', 'pass', null, {},
+    el('h2', '', s.name),
+    el('small', ''),
+    el('div', 'path', null, {},
+      el('div', 'rail', null, {}, el('i', '')),
+      ...STOPS.map(([name, label]) => el('div', 'stop', null, {}, el('span', 'dot', null, {}, icon(name)), el('span', '', label)))),
+    el('div', ''));
+  return node;
+}
+
+function paint(node, s) {
+  const [, info, path, actions] = node.children;
+  const at = AT[s.status];
+  info.textContent = s.status === 'hold' ? 'متوقف مؤقتاً، وسيخرج قريباً'
+    : s.status === 'cancelled' ? 'أُلغي الطلب'
+    : s.outAt ? `خرج ${s.outAt}${s.outBy ? ' مع ' + s.outBy : ''}` : 'ننتظر المعلم';
+  path.classList.toggle('off', s.status === 'cancelled');
+  [...path.querySelectorAll('.stop')].forEach((stop, i) => {
+    stop.classList.toggle('done', i < at || s.status === 'handed' || (i === 0 && s.status !== 'cancelled'));
+    stop.classList.toggle('now', i === at && s.status !== 'handed' && s.status !== 'cancelled' && !(i === 0 && s.status === 'out'));
+  });
+  // إطار واحد بعد الإدراج حتى يتحرك الخط من الصفر
+  requestAnimationFrame(() => requestAnimationFrame(() => path.style.setProperty('--p', at / 2)));
+  if (!s.canConfirm) return actions.replaceChildren();
+  const sure = asking === s.rsid;
+  actions.replaceChildren(el('button', sure ? 'sun block big' : 'sec block', null, {
+    type: 'button',
+    onclick: async (ev) => {
+      // خطوتان حتى لا يُضغط بالخطأ
+      if (asking !== s.rsid) { asking = s.rsid; return paint(node, s); }
+      asking = 0;
+      ev.currentTarget.classList.add('busy');
+      await api('POST', base + '/confirm', { rsid: s.rsid });
+      refresh();
+    },
+  }, icon(sure ? 'check' : 'hand'), sure ? 'نعم، هو معي الآن' : 'وصل إليّ'));
+}
 
 const refresh = poll(async () => {
   const r = await api('GET', base);
@@ -11,28 +52,26 @@ const refresh = poll(async () => {
   if (!r.ok) { $('banner').textContent = errorText(r.data); return 30; }
   const d = r.data;
   $('school').textContent = d.school;
-  $('sub').textContent = `الطلب ${d.code} · أُرسل ${d.createdAt}`;
+  $('sub').replaceChildren('الطلب ', el('span', 'code', d.code), `، أُرسل ${d.createdAt}`);
   const delayed = d.delayLeft > 0 && !d.cancelled;
-  const banner = d.cancelled ? ['ألغت الإدارة هذا الطلب. راجعها إن لزم.', 'err']
-    : delayed ? [`سيظهر طلبك للمعلم بعد ${Math.ceil(d.delayLeft / 60)} دقيقة تقريباً.`, 'warn']
-    : d.next === null ? ['اكتمل التسليم. شكراً لكم.', 'ok']
-    : [`استلم من: ${d.point}`, ''];
-  $('banner').textContent = banner[0];
-  $('banner').className = 'note ' + banner[1];
+  const complete = d.next === null && !d.cancelled;
+  const [glyph, text, kind] = d.cancelled ? ['x', 'ألغت الإدارة هذا الطلب. راجعها إن لزم.', 'err']
+    : delayed ? ['pause', `سيظهر طلبك للمعلم بعد ${Math.ceil(d.delayLeft / 60)} دقيقة تقريباً.`, 'warn']
+    : complete ? ['check', 'اكتمل التسليم. في أمان الله.', 'ok']
+    : ['door', `استلم من: ${d.point}`, ''];
+  $('banner').className = 'note hero-line ' + kind;
+  $('banner').replaceChildren(icon(glyph), el('span', '', text));
   $('arrive').hidden = !delayed;
-  $('list').replaceChildren(...d.students.map((s) => el('div', 'item', null, {},
-    el('div', '', null, {}, el('b', '', s.name), el('small', '', s.outAt ? `خرج ${s.outAt}${s.outBy ? ' · ' + s.outBy : ''}` : '')),
-    el('span', 'badge ' + LABEL[s.status][1], LABEL[s.status][0]),
-    s.canConfirm ? el('button', asking === s.rsid ? '' : 'sec', asking === s.rsid ? 'نعم، هو معي الآن' : 'وصل إليّ الطالب', {
-      type: 'button',
-      onclick: async (ev) => {
-        // خطوتان حتى لا يُضغط بالخطأ
-        if (asking !== s.rsid) { asking = s.rsid; ev.target.textContent = 'نعم، هو معي الآن'; ev.target.className = ''; return; }
-        asking = 0;
-        await api('POST', base + '/confirm', { rsid: s.rsid });
-        refresh();
-      },
-    }) : null)));
+  $('seal').hidden = !complete;
+  $('list').querySelectorAll(':scope > [data-key]').forEach((node) => {
+    const s = d.students.find((x) => String(x.rsid) === node.dataset.key);
+    if (s) paint(node, s);
+  });
+  sync($('list'), d.students, {
+    key: (s) => s.rsid,
+    sig: () => '',
+    build: (s) => { const node = pass(s); paint(node, s); return node; },
+  });
   return d.next;
 });
 
