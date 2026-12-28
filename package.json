@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:migrations:apply": "wrangler d1 migrations apply DB --remote",
-    "deploy": "npm run db:migrations:apply && wrangler deploy"
+    "deploy": "npm run db:migrations:apply && wrangler deploy",
+    "vendor": "node scripts/vendor.mjs"
   },
   "cloudflare": {
     "bindings": {
@@ -21,6 +22,8 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
     "@cloudflare/workers-types": "^5.20261223.1",
+    "qrcode-generator": "^2.0.4",
+    "read-excel-file": "^9.3.33",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12",
     "wrangler": "^4.177.0"

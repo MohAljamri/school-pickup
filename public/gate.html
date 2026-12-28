@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>الاستقبال</title><link rel="stylesheet" href="/css/app.css"></head>
+<body>
+<header><h1 id="school">الاستقبال</h1><p id="who"></p></header>
+<main id="main">
+  <div id="closed" class="note" hidden>الخدمة متوقفة حالياً.</div>
+  <div id="peak" class="note warn" hidden>وضع الذروة: من يخرج يُعدّ مسلَّماً تلقائياً. طابِق اسم المستلم قبل أن تسلّمه.</div>
+  <p id="msg" class="note err" role="alert" hidden></p>
+  <section class="card"><label for="q">بحث بالاسم أو رمز الطلب</label><input id="q" maxlength="60"></section>
+  <div id="list" aria-live="polite"></div>
+  <button id="sound" type="button" class="sec"></button>
+</main>
+<script type="module" src="/js/gate.js"></script>
+</body></html>

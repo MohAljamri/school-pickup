@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>صفحة المعلم</title><link rel="stylesheet" href="/css/app.css"></head>
+<body>
+<header><h1 id="school">صفحة المعلم</h1><p id="who"></p></header>
+<main id="main">
+  <div id="closed" class="note" hidden>الخدمة متوقفة حالياً.</div>
+  <p id="msg" class="note err" role="alert" hidden></p>
+  <section class="card"><label for="cls">الصف</label><select id="cls"></select></section>
+  <div id="list" aria-live="polite"></div>
+  <section class="card">
+    <button id="manual-open" type="button" class="sec">إخراج طالب يدوياً</button>
+    <form id="manual" hidden>
+      <label for="m-student">الطالب</label><select id="m-student" required></select>
+      <label for="m-receiver">اسم المستلم</label><input id="m-receiver" required maxlength="120">
+      <label for="m-by">من طلبه؟</label><select id="m-by"><option value="guardian">ولي الأمر (مباشرة)</option><option value="admin">إدارة المدرسة</option><option value="other">جهة أخرى</option></select>
+      <button class="block">تسجيل الإخراج</button>
+    </form>
+  </section>
+  <button id="sound" type="button" class="sec"></button>
+</main>
+<dialog id="hold"><form method="dialog"><label for="note">ملاحظة (اختياري)</label><input id="note" maxlength="255"><div class="row" style="margin-top:12px"><button value="ok">إيقاف مؤقت</button><button value="" class="sec">إلغاء</button></div></form></dialog>
+<script type="module" src="/js/teacher.js"></script>
+</body></html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>الإعداد الأول</title><link rel="stylesheet" href="/css/app.css"></head>
+<body>
+<header><h1>الإعداد الأول</h1><p>يُملأ مرة واحدة</p></header>
+<main id="main">
+  <form id="form" class="card" autocomplete="off">
+    <label for="setupCode">رمز الإعداد (الذي كتبته عند النشر)</label><input id="setupCode" type="password" required>
+    <label for="school">اسم المدرسة</label><input id="school" required maxlength="120">
+    <label for="point">نقطة الاستلام</label><input id="point" required maxlength="120" value="البوابة الرئيسية">
+    <label for="closeAt">وقت الإغلاق التلقائي للخدمة</label><input id="closeAt" type="time" required value="12:00">
+    <label for="timezone">المنطقة الزمنية</label><input id="timezone" required dir="ltr" value="Asia/Bahrain">
+    <p class="muted">ثلاثة رموز دخول مختلفة، كل منها 6 خانات على الأقل.</p>
+    <label for="teacher">رمز المعلمين</label><input id="teacher" required minlength="6">
+    <label for="gate">رمز الاستقبال</label><input id="gate" required minlength="6">
+    <label for="admin">رمز الإدارة</label><input id="admin" type="password" required minlength="6" autocomplete="new-password">
+    <p id="err" class="err" role="alert" hidden></p>
+    <button class="block">إنشاء</button>
+  </form>
+</main>
+<script type="module" src="/js/setup.js"></script>
+</body></html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>طلب استلام طالب</title><link rel="stylesheet" href="/css/app.css"></head>
+<body>
+<header><h1 id="school">طلب استلام طالب</h1><p>أرسل الطلب ثم تابع خروج الطالب إلى نقطة الاستلام</p></header>
+<main id="main">
+  <div id="closed" class="note" hidden><b>الخدمة متوقفة حالياً</b><br>سيعمل هذا الرابط عند تفعيلها من المدرسة.</div>
+  <form id="form" novalidate autocomplete="off" hidden>
+    <section class="card">
+      <h2>بيانات المستلم</h2>
+      <label for="name">اسم المستلم</label><input id="name" maxlength="120" autocomplete="name">
+      <p id="name-e" class="err" role="alert" hidden></p>
+      <label for="phone">رقم الهاتف</label><input id="phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" dir="ltr">
+      <p class="muted">لا يراه المعلمون. تراه الإدارة فقط.</p>
+      <p id="phone-e" class="err" role="alert" hidden></p>
+      <label class="check"><input id="remember" type="checkbox"> احفظ اسمي وهاتفي على هذا الجهاز</label>
+    </section>
+    <section class="card">
+      <h2>الطلبة</h2>
+      <div id="chosen" aria-live="polite"></div>
+      <label for="q">ابحث باسم الطالب</label><input id="q" maxlength="60" placeholder="اكتب 3 أحرف على الأقل">
+      <p id="students-e" class="err" role="alert" hidden></p>
+      <div id="results" aria-live="polite"></div>
+    </section>
+    <div id="geo" class="note" hidden><b id="geo-t"></b><p id="geo-d"></p><button id="geo-b" type="button" class="sec">السماح بتحديد موقعي</button></div>
+    <div id="remind" class="note warn" role="alert" hidden><b>موقعك غير محدد</b><p id="remind-d"></p><div class="row"><button id="remind-on" type="button">تفعيل الموقع</button><button id="remind-skip" type="button" class="sec">أرسل دون موقع</button></div></div>
+    <p id="top-e" class="note err" role="alert" hidden></p>
+    <button id="send" class="block">إرسال الطلب</button>
+  </form>
+</main>
+<script type="module" src="/js/request.js"></script>
+</body></html>

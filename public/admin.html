@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>الإدارة</title><link rel="stylesheet" href="/css/app.css"></head>
+<body>
+<header><h1 id="school">الإدارة</h1><p id="who"></p></header>
+<main id="main" class="wide">
+  <p id="msg" class="note" role="status" hidden></p>
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="service">الخدمة والرابط</button>
+    <button type="button" role="tab" data-tab="people">الطلبة والموظفون</button>
+    <button type="button" role="tab" data-tab="today">طلبات اليوم</button>
+    <button type="button" role="tab" data-tab="stats">الإحصائيات</button>
+    <button type="button" role="tab" data-tab="settings">الإعدادات</button>
+  </nav>
+
+  <div data-panel="service">
+    <section class="card"><h2>حالة الخدمة</h2><p><span id="state" class="badge"></span></p><button id="toggle" type="button"></button></section>
+    <section class="card print"><h2>رابط أولياء الأمور</h2><img id="qr" class="qr" alt="رمز QR لرابط طلب الاستلام"><p id="link" class="ltr"></p><div class="row no-print"><button id="copy" type="button" class="sec">نسخ الرابط</button><button id="print" type="button" class="sec">طباعة</button></div></section>
+    <section class="card"><h2>صفحات الموظفين</h2><p class="row"><a class="btn sec" href="/teacher">المعلم</a><a class="btn sec" href="/gate">الاستقبال</a></p></section>
+  </div>
+
+  <div data-panel="people" hidden>
+    <section class="card"><h2>استيراد الطلاب</h2>
+      <p class="muted">ملف Excel أو CSV بعمودين: الاسم، الصف. <span id="count"></span></p>
+      <input id="file" type="file" accept=".xlsx,.csv">
+      <p id="preview"></p>
+      <label class="check"><input id="replace" type="checkbox" checked> استبدال القائمة الحالية</label>
+      <button id="import" type="button" disabled>استيراد</button>
+    </section>
+    <section class="card"><h2>أسماء الموظفين</h2><p class="muted">اسم في كل سطر (المعلمون والاستقبال).</p><textarea id="staff"></textarea><button id="save-staff" type="button" class="block">حفظ الأسماء</button></section>
+  </div>
+
+  <div data-panel="today" hidden>
+    <section class="card"><label for="today-q">بحث (اسم، هاتف، رمز)</label><input id="today-q" maxlength="60"></section>
+    <div id="today"></div>
+  </div>
+
+  <div data-panel="stats" hidden>
+    <section class="card"><div class="row"><div class="grow"><label for="from">من</label><input id="from" type="date"></div><div class="grow"><label for="to">إلى</label><input id="to" type="date"></div></div><button id="load-stats" type="button" class="block">عرض</button></section>
+    <section class="card scroll"><table><thead><tr><th>الصف</th><th>الطلبة</th><th>بطلب</th><th>يدوي</th><th>سُلِّم</th><th>ينتظر</th><th>متوسط الانتظار (د)</th></tr></thead><tbody id="stats"></tbody></table></section>
+  </div>
+
+  <div data-panel="settings" hidden>
+    <form id="settings" class="card"><h2>الإعدادات</h2>
+      <label for="school_name">اسم المدرسة</label><input id="school_name" name="school_name" required>
+      <label for="pickup_point">نقطة الاستلام</label><input id="pickup_point" name="pickup_point" required>
+      <label for="close_at">وقت الإغلاق التلقائي</label><input id="close_at" name="close_at" type="time" required>
+      <label for="timezone">المنطقة الزمنية</label><input id="timezone" name="timezone" dir="ltr" required>
+      <label class="check"><input name="peak_mode" type="checkbox"> وضع الذروة (دون تأكيد من الاستقبال)</label>
+      <label for="peak_minutes">دقائق التحويل إلى «سُلِّم» في وضع الذروة</label><input id="peak_minutes" name="peak_minutes" type="number" min="1" max="30">
+      <label for="geo_mode">الموقع الجغرافي</label><select id="geo_mode" name="geo_mode"><option value="off">متوقف</option><option value="soft">تأخير طلب البعيد</option><option value="strict">إلزامي: يُرفض البعيد</option></select>
+      <label for="geo_radius_m">نصف القطر (متر)</label><input id="geo_radius_m" name="geo_radius_m" type="number" min="50" max="20000">
+      <label for="geo_delay_min">مدة التأخير (دقيقة)</label><input id="geo_delay_min" name="geo_delay_min" type="number" min="0" max="60">
+      <label for="geo_max_acc_m">أقصى خطأ مقبول للموقع (متر)</label><input id="geo_max_acc_m" name="geo_max_acc_m" type="number" min="20" max="1000">
+      <div class="row"><div class="grow"><label for="school_lat">خط العرض للمدرسة</label><input id="school_lat" name="school_lat" dir="ltr"></div><div class="grow"><label for="school_lng">خط الطول</label><input id="school_lng" name="school_lng" dir="ltr"></div></div>
+      <button id="here" type="button" class="sec block">استخدم موقعي الآن</button>
+      <button class="block">حفظ الإعدادات</button>
+    </form>
+    <form id="codes" class="card"><h2>تغيير رمز دخول</h2>
+      <label for="role">لمن</label><select id="role"><option value="teacher">المعلمون</option><option value="gate">الاستقبال</option><option value="admin">الإدارة</option></select>
+      <label for="new-code">الرمز الجديد (6 خانات على الأقل)</label><input id="new-code" type="password" autocomplete="new-password" minlength="6" required>
+      <button class="block">تغيير الرمز</button>
+    </form>
+  </div>
+</main>
+<script src="/vendor/read-excel-file.min.js"></script>
+<script src="/vendor/qrcode.js"></script>
+<script type="module" src="/js/admin.js"></script>
+</body></html>
