@@ -57,6 +57,7 @@ const refresh = poll(async () => {
   if (!r.ok) { show(r.data); return 15; }
   const d = r.data;
   $('closed').hidden = d.open;
+  $('manual-open').hidden = !d.open;
   if (cls !== $('cls').value) return 1;
   if (d.waiting) await loadClasses(d.waiting);
   const order = { new: 0, hold: 1, out: 2, handed: 3 };

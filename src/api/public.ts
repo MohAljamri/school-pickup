@@ -1,4 +1,4 @@
-import { clientKey, rateHit } from '../auth';
+import { clientKey, rateHit, rateRefund } from '../auth';
 import { normalizeName } from '../domain/arabic';
 import { evaluateGeo, isOpen } from '../domain/rules';
 import { localHM } from '../domain/time';
@@ -22,7 +22,7 @@ async function search(c: Ctx) {
   if (q.length < 3 || /[0-9٠-٩۰-۹]/.test(q)) return { students: [] };
   const who = await clientKey(c);
   // حدود واسعة: كثير من أولياء الأمور يشتركون في عنوان شبكة واحد
-  if (!(await rateHit(c.env, 'search', who, 120, 60, c.now)) || !(await rateHit(c.env, 'search-day', who, 2000, 86400, c.now))) {
+  if (!(await rateHit(c.env, 'search', who, 240, 60, c.now)) || !(await rateHit(c.env, 'search-day', who, 3000, 86400, c.now))) {
     throw new HttpError(429, 'rate');
   }
   const tokens = q.split(' ').slice(0, 4);
@@ -37,8 +37,18 @@ async function search(c: Ctx) {
 
 async function submit(c: Ctx) {
   const s = await ready(c);
-  if (!(await rateHit(c.env, 'submit', await clientKey(c), 200, 86400, c.now))) throw new HttpError(429, 'rate');
-  return createRequest(c.env, s, await readBody(c), '', c.now);
+  // تُحتسب الطلبات المقبولة وحدها، بنافذة قصيرة: أولياء أمور كثيرون قد يشتركون في عنوان واحد
+  const who = await clientKey(c);
+  if (!(await rateHit(c.env, 'submit', who, 150, 600, c.now)) || !(await rateHit(c.env, 'submit-day', who, 1500, 86400, c.now))) {
+    throw new HttpError(429, 'rate');
+  }
+  try {
+    return await createRequest(c.env, s, await readBody(c), c.now);
+  } catch (e) {
+    await rateRefund(c.env, 'submit', who, 600, c.now);
+    await rateRefund(c.env, 'submit-day', who, 86400, c.now);
+    throw e;
+  }
 }
 
 interface Req { id: number; code: string; point: string; created_at: number; visible_at: number; cancelled_at: number | null }

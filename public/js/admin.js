@@ -1,5 +1,5 @@
 import { $, api, el, errorText } from './common.js';
-import { parseCsv, toStudents } from './students-file.js';
+import { decodeCsv, duplicates, parseCsv, toStudents } from './students-file.js';
 import { expired, signIn } from './staff.js';
 
 await signIn({ roles: ['admin'], needName: false });
@@ -66,7 +66,7 @@ $('file').onchange = async () => {
   if (!file) return;
   try {
     let rows;
-    if (/\.csv$/i.test(file.name)) rows = parseCsv(await file.text());
+    if (/\.csv$/i.test(file.name)) rows = parseCsv(decodeCsv(await file.arrayBuffer()));
     else {
       const result = await window.readXlsxFile(file);
       rows = Array.isArray(result[0]) ? result : result[0].data; // الإصدار 9 يعيد قائمة أوراق
@@ -74,10 +74,14 @@ $('file').onchange = async () => {
     students = toStudents(rows);
   } catch (e) {
     console.error(e);
-    return void ($('preview').textContent = 'تعذّرت قراءة الملف. احفظه بصيغة xlsx أو CSV (UTF-8).');
+    return void ($('preview').textContent = e.name === 'FileError' ? e.message : 'تعذّرت قراءة الملف. احفظه بصيغة xlsx أو CSV.');
   }
   const classes = new Set(students.map((s) => s.class));
-  $('preview').textContent = `عدد الطلبة في الملف: ${students.length} · عدد الصفوف: ${classes.size} · أول اسم: ${students[0]?.name ?? '—'} (${students[0]?.class ?? '—'})`;
+  const repeated = duplicates(students);
+  $('preview').replaceChildren(
+    el('b', '', `عدد الطلبة في الملف: ${students.length} · عدد الصفوف: ${classes.size}`),
+    ...students.slice(0, 5).map((s) => el('span', 'muted', `\n${s.name} — ${s.class}`, { style: 'display:block' })),
+    repeated ? el('span', 'badge warn', `صفوف مكررة بالاسم والصف: ${repeated}`) : '');
   $('import').disabled = !students.length;
 };
 $('import').onclick = async () => {
@@ -87,6 +91,7 @@ $('import').onclick = async () => {
   let added = 0;
   for (let i = 0; i < students.length; i += 200) {
     const r = await call('POST', '/api/admin/students', { rows: students.slice(i, i + 200), mode, first: i === 0 });
+    if (!r.ok) $('import').disabled = false;
     if (!r.ok) return note(`توقف الاستيراد عند ${added}. أعد المحاولة مع «استبدال».`, 'err');
     added += r.data.added;
     $('preview').textContent = `جارٍ الاستيراد… ${added} من ${students.length}`;

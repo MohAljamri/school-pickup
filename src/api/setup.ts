@@ -1,4 +1,4 @@
-import { clearCookie, clientKey, hmac, rateCount, rateHit, requireRole, type Role, ROLES, safeEqual, sessionCookie } from '../auth';
+import { clearCookie, clientKey, hmac, rateHit, rateRefund, requireRole, type Role, ROLES, safeEqual, sessionCookie } from '../auth';
 import { collapse } from '../domain/arabic';
 import { isOpen } from '../domain/rules';
 import { type Ctx, HttpError, readBody, Reply, type Route } from '../http';
@@ -27,15 +27,13 @@ async function state({ env, now }: Ctx) {
 
 async function setup(c: Ctx) {
   const who = await clientKey(c);
-  if ((await rateCount(c.env, 'setup', who, 600, c.now)) >= 10) throw new HttpError(429, 'rate');
   if (await getSettings(c.env)) throw new HttpError(409, 'done');
   const b = await readBody(c);
   const expected = c.env.SETUP_CODE ?? '';
-  if (expected.length < 8 || expected === 'change-me-before-use') throw new HttpError(503, 'setup_code_unset');
-  if (!safeEqual(String(b.setupCode ?? ''), expected)) {
-    await rateHit(c.env, 'setup', who, 10, 600, c.now);
-    throw new HttpError(403, 'setup_code');
-  }
+  if (expected.length < 8 || expected.startsWith('change-me')) throw new HttpError(503, 'setup_code_unset');
+  if (!(await rateHit(c.env, 'setup', who, 10, 600, c.now))) throw new HttpError(429, 'rate');
+  if (!safeEqual(String(b.setupCode ?? ''), expected)) throw new HttpError(403, 'setup_code');
+  await rateRefund(c.env, 'setup', who, 600, c.now);
   const codes = (b.codes ?? {}) as Record<Role, unknown>;
   const list = ROLES.map((r) => String(codes[r] ?? '').trim());
   if (list.some((x) => x.length < MIN_CODE) || new Set(list).size !== 3) throw new HttpError(400, 'codes');
@@ -53,16 +51,18 @@ async function setup(c: Ctx) {
 
 async function login(c: Ctx) {
   const b = await readBody(c);
-  const role = b.role as Role;
-  if (!ROLES.includes(role)) throw new HttpError(400, 'role');
+  // الصفحة ترسل الأدوار التي تقبلها في طلب واحد، والمحاولة تُحسب مرة واحدة
+  const asked = (Array.isArray(b.roles) ? b.roles : [b.role]) as Role[];
+  if (!asked.length || asked.length > 3 || asked.some((r) => !ROLES.includes(r))) throw new HttpError(400, 'role');
   const s: Settings | null = await getSettings(c.env);
   if (!s) throw new HttpError(409, 'setup');
   const who = await clientKey(c);
-  if ((await rateCount(c.env, 'login', who, 600, c.now)) >= 10) throw new HttpError(429, 'rate');
-  if (!safeEqual(await hmac(s.session_key, String(b.code ?? '').trim()), s[`code_${role}`])) {
-    await rateHit(c.env, 'login', who, 10, 600, c.now);
-    throw new HttpError(403, 'code');
-  }
+  const bucket = 'login-' + asked[0];
+  if (!(await rateHit(c.env, bucket, who, 20, 600, c.now))) throw new HttpError(429, 'rate');
+  const hashed = await hmac(s.session_key, String(b.code ?? '').trim());
+  const role = asked.find((r) => safeEqual(hashed, s[`code_${r}`]));
+  if (!role) throw new HttpError(403, 'code');
+  await rateRefund(c.env, bucket, who, 600, c.now);
   return new Reply({ ok: true, role }, { 'Set-Cookie': await sessionCookie(s, role, c.now) });
 }
 

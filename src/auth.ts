@@ -48,7 +48,22 @@ export async function requireRole(c: Ctx, ...roles: Role[]): Promise<Session> {
   return { role: d.r, staffId: d.s ?? null, name: d.n ?? (d.r === 'admin' ? 'الإدارة' : ''), settings: s };
 }
 
-export const clientKey = (c: Ctx) => hmac('pickup-rate', c.req.headers.get('CF-Connecting-IP') ?? 'local');
+/** عنوان IPv6 يُختصر إلى /64 فلا يُتجاوز الحد بتبديل العنوان داخل الشبكة الواحدة */
+function network(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  const [head, tail] = ip.split('::') as [string, string?];
+  const a = head ? head.split(':') : [];
+  const b = tail ? tail.split(':') : [];
+  const all = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return all.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(':');
+}
+
+export const clientKey = (c: Ctx) => hmac('pickup-rate', network(c.req.headers.get('CF-Connecting-IP') ?? 'local'));
+
+/** يلغي محاولة سُجلت ثم تبين أنها صحيحة */
+export async function rateRefund(env: Env, bucket: string, who: string, windowSec: number, now: number): Promise<void> {
+  await env.DB.prepare('UPDATE rate SET hits = hits - 1 WHERE bucket = ? AND who = ? AND win = ?').bind(bucket, who, now - (now % windowSec)).run();
+}
 
 export async function rateCount(env: Env, bucket: string, who: string, windowSec: number, now: number): Promise<number> {
   const row = await env.DB.prepare('SELECT hits FROM rate WHERE bucket = ? AND who = ? AND win = ?')

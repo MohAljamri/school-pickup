@@ -13,12 +13,7 @@ export async function signIn({ roles, needName }) {
       const form = el('form', '', null, {}, el('label', '', 'رمز الدخول', { htmlFor: 'code' }), input, err, el('button', 'block', 'دخول'));
       form.onsubmit = async (ev) => {
         ev.preventDefault();
-        let r;
-        // يجرَّب الرمز على الأدوار المسموح بها لهذه الصفحة
-        for (const role of roles) {
-          r = await api('POST', '/api/login', { role, code: input.value });
-          if (r.ok || r.data.error !== 'code') break;
-        }
+        const r = await api('POST', '/api/login', { roles, code: input.value });
         if (r.ok) return done();
         err.textContent = errorText(r.data);
         err.hidden = false;

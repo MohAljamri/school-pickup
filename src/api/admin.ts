@@ -135,8 +135,10 @@ async function today(c: Ctx) {
 async function cancel(c: Ctx) {
   await requireRole(c, 'admin');
   const id = Number((await readBody(c)).requestId) || 0;
-  const [r] = await c.env.DB.batch([
-    c.env.DB.prepare('UPDATE requests SET cancelled_at = ? WHERE id = ? AND cancelled_at IS NULL').bind(c.now, id),
+  const [, r] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      "UPDATE requests SET cancelled_at = ?1 WHERE id = ?2 AND cancelled_at IS NULL AND EXISTS (SELECT 1 FROM request_students WHERE request_id = ?2 AND status IN ('new','hold','out'))",
+    ).bind(c.now, id),
     c.env.DB.prepare("UPDATE request_students SET status = 'cancelled' WHERE request_id = ? AND status IN ('new','hold','out')").bind(id),
   ]);
   if (!r!.meta.changes) throw new HttpError(409, 'state');

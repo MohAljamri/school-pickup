@@ -17,3 +17,35 @@ describe('students file', () => {
     expect(toStudents([['علي حسن', '1أ']])).toEqual([{ name: 'علي حسن', class: '1أ' }]);
   });
 });
+
+// @ts-expect-error وحدة متصفح بلا أنواع
+import { decodeCsv, duplicates } from '../public/js/students-file.js';
+
+describe('messy student files', () => {
+  const one = (rows: unknown[][]) => toStudents(rows);
+  it('finds the right columns and never takes the personal number', () => {
+    expect(one([['الرقم الشخصي', 'اسم الطالب', 'الفصل'], ['900101', 'علي حسن', '1أ']])).toEqual([{ name: 'علي حسن', class: '1أ' }]);
+  });
+  it('skips a title above the headers', () => {
+    expect(one([['كشف الطلبة'], [], ['م', 'الاسم', 'الصف'], [1, 'علي حسن', '1أ']])).toEqual([{ name: 'علي حسن', class: '1أ' }]);
+  });
+  it('joins class and section', () => {
+    expect(one([['الاسم', 'الصف', 'الشعبة'], ['علي', 1, 'أ']])).toEqual([{ name: 'علي', class: '1 أ' }]);
+  });
+  it('does not read a class column as the name', () => {
+    expect(one([['اسم الصف', 'اسم الطالب'], ['1أ', 'علي']])).toEqual([{ name: 'علي', class: '1أ' }]);
+  });
+  it('refuses unknown columns, number names, date classes and broken text', () => {
+    expect(() => one([['a', 'b', 'c'], ['1', 'علي', '1أ']])).toThrow(/العناوين/);
+    expect(() => one([['900101', 'علي حسن'], ['900102', 'سالم']])).toThrow(/أرقام/);
+    expect(() => one([['الاسم', 'الصف'], ['علي', new Date('2026-01-02')]])).toThrow(/تاريخ/);
+    expect(() => one([['الاسم', 'الصف'], ['\uFFFD\uFFFD', '1']])).toThrow(/ترميز/);
+  });
+  it('decodes a Windows-1256 CSV', () => {
+    const bytes = new Uint8Array([0xc7, 0xe1, 0xc7, 0xd3, 0xe3]); // الاسم
+    expect(decodeCsv(bytes.buffer)).toBe('الاسم');
+  });
+  it('reports repeated rows', () => {
+    expect(duplicates([{ name: 'علي', class: '1' }, { name: 'علي', class: '1' }, { name: 'علي', class: '2' }])).toBe(1);
+  });
+});

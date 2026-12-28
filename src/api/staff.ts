@@ -15,9 +15,8 @@ const gateSession = (c: Ctx) => requireRole(c, 'gate', 'admin');
 /** المدير يعمل باسم «الإدارة» دون اختيار اسم */
 const actorId = (s: Session) => s.staffId ?? (s.role === 'admin' ? 0 : null);
 
-/** الإجراء يتطلب خدمة مفتوحة واسماً مختاراً */
+/** الإجراء يتطلب اسماً مختاراً. الإغلاق يوقف الطلبات الجديدة فقط؛ المفتوحة تُنهى بعده */
 function mustAct(c: Ctx, s: Session): number {
-  if (!isOpen(s.settings, c.now)) throw new HttpError(403, 'closed');
   const id = actorId(s);
   if (id === null) throw new HttpError(409, 'name_required');
   return id;
@@ -33,7 +32,7 @@ const tally = (names: string[]) => names.reduce<Record<string, number>>((m, n) =
 async function teacherList(c: Ctx) {
   const session = await teacherSession(c);
   const s = session.settings;
-  if (!isOpen(s, c.now)) return { open: false, next: 60, waiting: {}, items: [] };
+  const open = isOpen(s, c.now);
   await settleAutoHanded(c.env, s, c.now);
   const day = localDay(c.now, s.timezone);
   const cls = c.url.searchParams.get('class') ?? '';
@@ -44,13 +43,13 @@ async function teacherList(c: Ctx) {
     c.env.DB.prepare(
       `SELECT rs.id, rs.student_name, rs.status, rs.note, rs.out_at, rs.out_by, rs.out_staff_id, rs.visible_at, r.created_at, r.geo_status, r.released_at
        FROM request_students rs JOIN requests r ON r.id = rs.request_id
-       WHERE rs.day = ? AND rs.class_name = ? AND rs.status <> 'cancelled' AND rs.visible_at <= ? ORDER BY r.created_at, rs.id`,
+       WHERE rs.day = ? AND rs.class_name = ? AND rs.status <> 'cancelled' AND rs.visible_at <= ? ${open ? '' : "AND rs.status <> 'handed'"} ORDER BY r.created_at, rs.id`,
     ).bind(day, cls, c.now),
     ...(withCounts ? [waiting] : []),
   ]);
   return {
-    open: true,
-    next: 5,
+    open,
+    next: open ? 5 : 60,
     waiting: counts ? tally(counts.results.map((x) => x.class_name)) : null,
     items: rows!.results.map((x) => ({
       rsid: x.id,
@@ -112,6 +111,7 @@ async function undo(c: Ctx) {
 async function manual(c: Ctx) {
   const session = await teacherSession(c);
   const staffId = mustAct(c, session);
+  if (!isOpen(session.settings, c.now)) throw new HttpError(403, 'closed');
   const b = await readBody(c);
   const receiver = cleanName(b.receiver);
   if (!receiver) throw new HttpError(400, 'name');
@@ -142,7 +142,7 @@ async function gateList(c: Ctx) {
   const r = await c.env.DB.prepare(
     `SELECT rs.id AS rsid, r.code, rs.student_name AS student, rs.class_name AS class, r.receiver_name AS receiver, rs.status, rs.out_at AS outAt, rs.out_by AS outBy
      FROM request_students rs JOIN requests r ON r.id = rs.request_id ${q ? 'LEFT JOIN students st ON st.id = rs.student_id' : ''}
-     WHERE rs.day = ?1 AND ${where} ORDER BY rs.out_at DESC, rs.id DESC LIMIT 200`,
+     WHERE rs.day = ?1 AND ${where} ORDER BY rs.status <> 'out', rs.out_at, rs.id LIMIT 200`,
   ).bind(...binds).all<Record<string, any>>();
   return {
     open: isOpen(s, c.now),

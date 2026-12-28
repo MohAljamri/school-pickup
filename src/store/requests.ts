@@ -47,16 +47,16 @@ export async function insertRequest(env: Env, s: Settings, r: NewRequest, now: n
   for (let attempt = 0; attempt < 3; attempt++) {
     const taken = await busy();
     if (taken) throw new HttpError(409, 'duplicate', { student: taken.student_name });
-    const seq = (await env.DB.prepare('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM requests WHERE day = ?').bind(day).first<{ n: number }>())!.n;
-    const code = `${'UMTWHFS'[localWeekday(now, s.timezone)]}${day.slice(5, 7)}${day.slice(8)}-${String(seq).padStart(3, '0')}`;
+    const prefix = `${'UMTWHFS'[localWeekday(now, s.timezone)]}${day.slice(5, 7)}${day.slice(8)}-`;
     const token = newToken();
     const m = r.manual;
     try {
-      await env.DB.batch([
+      const [made] = await env.DB.batch<{ code: string }>([
         env.DB.prepare(
           `INSERT INTO requests (code, day, seq, receiver_name, receiver_phone, token, point, created_at, visible_at, geo_status, geo_distance_m, geo_accuracy_m)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-        ).bind(code, day, seq, r.name, r.phone, token, s.pickup_point, now, r.visibleAt, r.geo.status, r.geo.distance, r.geo.accuracy),
+           SELECT ?1 || printf('%03d', n), ?2, n, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+           FROM (SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM requests WHERE day = ?2) RETURNING code`,
+        ).bind(prefix, day, r.name, r.phone, token, s.pickup_point, now, r.visibleAt, r.geo.status, r.geo.distance, r.geo.accuracy),
         ...r.students.map((x) =>
           env.DB.prepare(
             `INSERT INTO request_students (request_id, student_id, student_name, class_name, day, visible_at, status, out_at, out_by, out_staff_id, manual_by)
@@ -64,9 +64,9 @@ export async function insertRequest(env: Env, s: Settings, r: NewRequest, now: n
           ).bind(token, x.id, x.name, x.class_name, day, r.visibleAt, m ? 'out' : 'new', m ? now : null, m?.staffName ?? null, m?.staffId ?? null, m?.by ?? null),
         ),
       ]);
-      return { token, code };
+      return { token, code: made!.results[0]!.code };
     } catch (e) {
-      if (!String(e).includes('UNIQUE')) throw e; // تسلسل أو طالب سبق إليه طلب آخر: نعيد الفحص
+      if (!String(e).includes('UNIQUE')) throw e; // طالب سبق إليه طلب آخر: نعيد الفحص
     }
   }
   throw new HttpError(409, 'busy');
@@ -78,7 +78,7 @@ export async function studentsByIds(env: Env, ids: number[]) {
   return r.results;
 }
 
-export async function createRequest(env: Env, s: Settings, input: Record<string, unknown>, ip: string, now: number) {
+export async function createRequest(env: Env, s: Settings, input: Record<string, unknown>, now: number) {
   if (!isOpen(s, now)) throw new HttpError(403, 'closed');
   const name = cleanName(input.name);
   if (!name) throw new HttpError(400, 'name');

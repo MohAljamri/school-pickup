@@ -86,11 +86,12 @@ describe('teacher', () => {
     expect((await api('POST', '/api/teacher/manual', body, teacher)).status).toBe(409);
     expect((await api('POST', '/api/teacher/manual', { ...body, studentId: ids[0], receiver: 'أ' }, teacher)).status).toBe(400);
   });
-  it('stops when the service closes and slows its polling', async () => {
+  it('slows its polling and keeps open requests after the service stops', async () => {
     const id = await request();
     await setSettings({ service_day: null });
-    expect((await act('out', id)).status).toBe(403);
-    expect(await list()).toMatchObject({ open: false, next: 60, items: [] });
+    expect(await list()).toMatchObject({ open: false, next: 60 });
+    expect((await list()).items.map((i: any) => i.rsid)).toEqual([id]);
+    expect((await act('out', id)).status).toBe(200);
   });
 });
 

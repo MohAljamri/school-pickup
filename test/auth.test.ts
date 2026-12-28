@@ -26,7 +26,7 @@ describe('sessions', () => {
   beforeEach(() => setupSchool());
   it('locks out after ten wrong codes but never counts good logins', async () => {
     for (let i = 0; i < 3; i++) await login('teacher');
-    for (let i = 0; i < 10; i++) expect((await api('POST', '/api/login', { role: 'teacher', code: 'wrong-code' })).status).toBe(403);
+    for (let i = 0; i < 20; i++) expect((await api('POST', '/api/login', { role: 'teacher', code: 'wrong-code' })).status).toBe(403);
     expect((await api('POST', '/api/login', { role: 'teacher', code: 'wrong-code' })).status).toBe(429);
   });
   it('changing the teacher code ends teacher sessions', async () => {
