@@ -3,7 +3,7 @@
 أداة ويب بالعربية لتنظيم استلام الطلبة: يرسل ولي الأمر طلباً من هاتفه، يراه معلم الصف، ويسلّم موظف الاستقبال الطالب للمستلم.
 تعمل على الخطة المجانية في Cloudflare، ولكل مدرسة نسختها وقاعدة بياناتها المستقلة.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/OWNER/school-pickup)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/MohAljamri/school-pickup)
 
 **دليل التثبيت والتشغيل:** [docs-ar/install.md](docs-ar/install.md)
 

@@ -71,10 +71,10 @@
 
 زر النشر يصنع **نسخة مستقلة** في حسابك، فلا تصلك التحسينات تلقائياً، وكل تغيير في نسختك يُنشر تلقائياً.
 
-لنقل تحديث تحتاج حاسوباً فيه Git (اطلب مساعدة من له خبرة). من داخل مجلد نسختك، مع استبدال `OWNER` باسم صاحب المستودع الأصلي:
+لنقل تحديث تحتاج حاسوباً فيه Git (اطلب مساعدة من له خبرة). من داخل مجلد نسختك، مع استبدال `MohAljamri` باسم صاحب المستودع الأصلي:
 
 ```
-git remote add upstream https://github.com/OWNER/school-pickup.git
+git remote add upstream https://github.com/MohAljamri/school-pickup.git
 git pull upstream main --allow-unrelated-histories
 git push
 ```
